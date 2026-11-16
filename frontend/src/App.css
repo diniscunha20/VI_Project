@@ -89,7 +89,7 @@
   text-decoration: none;
   background: var(--surface);
 }
-.nav-item:hover:not(.disabled):not(.active) {
+.nav-item:hover:not(.active) {
   background: var(--surface-2);
 }
 .nav-item.active {
@@ -99,22 +99,6 @@
   color: var(--accent);
   font-weight: 600;
   text-align: left;
-}
-.nav-item.disabled {
-  border-color: var(--border);
-  color: var(--ink-3);
-  cursor: not-allowed;
-}
-.capacity {
-  margin-top: auto;
-}
-.capacity-num {
-  font-size: 28px;
-  font-weight: 700;
-  margin: 2px 0;
-}
-.sidebar-foot {
-  font-size: 10px;
 }
 
 /* ---------- main ---------- */
@@ -150,6 +134,7 @@
 .note {
   color: var(--ink-3);
   font-size: 11px;
+  margin-top: 4px;
 }
 .muted {
   color: var(--ink-3);
@@ -164,9 +149,7 @@
   border-radius: 4px;
   padding: 14px 18px;
 }
-.panel.loading,
-.panel.empty,
-.panel.error {
+.panel.status {
   color: var(--ink-2);
   padding: 40px;
   text-align: center;
@@ -187,7 +170,7 @@
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 12px 14px;
-  margin: 6px 0;
+  margin-top: 6px;
 }
 .filters-row label {
   display: flex;
@@ -260,9 +243,6 @@
 }
 .histogram .x-axis path.domain {
   display: block;
-}
-.axis .baseline,
-.histogram .x-axis path.domain {
   stroke: var(--ink-3);
 }
 .axis-title {
@@ -397,9 +377,6 @@
 .sw-line-accent {
   border-color: var(--accent);
 }
-.foot {
-  margin-top: 12px;
-}
 
 /* tooltip */
 .tooltip {
@@ -447,11 +424,6 @@
   color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
-.tip-hint {
-  margin-top: 6px;
-  font-size: 10.5px;
-  color: var(--ink-3);
-}
 
 /* drill-down / pinned */
 .drill,
@@ -470,9 +442,6 @@
 .drill h3,
 .pinned-card h3 {
   font-size: 14px;
-}
-.pinned-card .note {
-  margin-top: 4px;
 }
 
 table.games {
@@ -522,8 +491,6 @@ table.games {
     border-right: 0;
     border-bottom: 1px solid var(--border);
   }
-  .capacity,
-  .sidebar-foot,
   .topbar-meta {
     display: none;
   }

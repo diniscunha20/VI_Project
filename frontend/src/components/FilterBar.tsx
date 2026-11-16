@@ -1,85 +1,44 @@
-import {
-  COMPLEXITIES,
-  DEFAULT_FILTERS,
-  DURATIONS,
-  EVENTS,
-  PLAYERS,
-  VOTES,
-  fmtNum,
-  type Filters,
-} from '../data'
+import { COMPLEXITIES, DEFAULT_FILTERS, DURATIONS, EVENTS, PLAYERS, VOTES, fmtInt, fmtNum, type Filters } from '../data'
 
-interface Props {
-  filters: Filters
-  onChange: (f: Filters) => void
-}
+type Option = { value: string | number; label: string }
 
-export function FilterBar({ filters, onChange }: Props) {
-  const set = <K extends keyof Filters>(k: K, v: Filters[K]) => onChange({ ...filters, [k]: v })
-  const isDefault = JSON.stringify(filters) === JSON.stringify(DEFAULT_FILTERS)
+const SELECTS: { key: keyof Filters; label: string; options: Option[] }[] = [
+  { key: 'event', label: 'Evento', options: EVENTS.map((e) => ({ value: e.id, label: e.label })) },
+  { key: 'players', label: 'Jogadores', options: PLAYERS.map((p) => ({ value: p.id, label: p.label })) },
+  { key: 'votes', label: 'Votos', options: VOTES.map((v) => ({ value: v, label: `≥ ${fmtInt(v)}` })) },
+  { key: 'maxDuration', label: 'Duração máx. da noite', options: DURATIONS.map((d) => ({ value: d, label: `${d} min` })) },
+  { key: 'maxComplexity', label: 'Complexidade máx.', options: COMPLEXITIES.map((c) => ({ value: c, label: fmtNum(c) })) },
+]
+
+export function FilterBar({ filters, onChange }: { filters: Filters; onChange: (f: Filters) => void }) {
+  const isDefault = SELECTS.every(({ key }) => filters[key] === DEFAULT_FILTERS[key])
 
   return (
     <section className="panel filters">
       <div className="panel-kicker">Filtrar jogos</div>
       <div className="filters-row">
-        <label>
-          <span>Evento</span>
-          <select value={filters.event} onChange={(e) => set('event', e.target.value)}>
-            {EVENTS.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span>Jogadores</span>
-          <select value={filters.players} onChange={(e) => set('players', e.target.value)}>
-            {PLAYERS.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span>Votos</span>
-          <select value={filters.votes} onChange={(e) => set('votes', +e.target.value)}>
-            {VOTES.map((v) => (
-              <option key={v} value={v}>
-                ≥ {v.toLocaleString('pt-PT')}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span>Duração máx. da noite</span>
-          <select value={filters.maxDuration} onChange={(e) => set('maxDuration', +e.target.value)}>
-            {DURATIONS.map((d) => (
-              <option key={d} value={d}>
-                {d} min
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span>Complexidade máx.</span>
-          <select value={filters.maxComplexity} onChange={(e) => set('maxComplexity', +e.target.value)}>
-            {COMPLEXITIES.map((c) => (
-              <option key={c} value={c}>
-                {fmtNum(c)}
-              </option>
-            ))}
-          </select>
-        </label>
+        {SELECTS.map(({ key, label, options }) => (
+          <label key={key}>
+            <span>{label}</span>
+            <select
+              value={filters[key]}
+              onChange={(e) => {
+                const v = e.target.value
+                onChange({ ...filters, [key]: typeof DEFAULT_FILTERS[key] === 'number' ? +v : v })
+              }}
+            >
+              {options.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
         <button className="btn" disabled={isDefault} onClick={() => onChange(DEFAULT_FILTERS)}>
           Limpar
         </button>
       </div>
-      <p className="note">
-        Evento, jogadores e votos filtram os jogos · duração e complexidade máximas marcam a{' '}
-        <b className="accent">laranja</b> o que cabe na noite.
-      </p>
     </section>
   )
 }

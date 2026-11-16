@@ -12,27 +12,14 @@ export interface Game {
   c: string[] // categories
 }
 
-export interface EventDef {
-  id: string
-  label: string
-  categories: string[] | null // null = all games
-}
-
-export const EVENTS: EventDef[] = [
+export const EVENTS = [
   { id: 'halloween', label: 'Halloween', categories: ['Horror', 'Zombies'] },
   { id: 'queima', label: 'Queima das Fitas', categories: ['Party Game'] },
   { id: 'crianca', label: 'Dia da Criança', categories: ["Children's Game"] },
-  { id: 'todos', label: 'Todos os jogos', categories: null },
+  { id: 'todos', label: 'Todos os jogos', categories: null }, // null = all games
 ]
 
-export interface PlayersOption {
-  id: string
-  label: string
-  min: number
-  max: number
-}
-
-export const PLAYERS: PlayersOption[] = [
+export const PLAYERS = [
   { id: 'any', label: 'Qualquer', min: 1, max: 99 },
   { id: '1', label: '1 (solo)', min: 1, max: 1 },
   { id: '2', label: '2', min: 2, max: 2 },
@@ -45,56 +32,42 @@ export const VOTES = [30, 100, 500, 1000, 5000]
 export const DURATIONS = [30, 45, 60, 90, 120, 180]
 export const COMPLEXITIES = [1.5, 2, 2.5, 3, 3.5, 4, 5]
 
-export interface Filters {
-  event: string
-  players: string
-  votes: number
-  maxDuration: number
-  maxComplexity: number
-}
-
-export const DEFAULT_FILTERS: Filters = {
+export const DEFAULT_FILTERS = {
   event: 'halloween',
   players: '4-8',
   votes: 30,
   maxDuration: 60,
   maxComplexity: 2.5,
 }
+export type Filters = typeof DEFAULT_FILTERS
 
-let cache: Promise<Game[]> | null = null
-export function loadGames(): Promise<Game[]> {
-  cache ??= fetch(`${import.meta.env.BASE_URL}data/games.json`).then((r) => {
-    if (!r.ok) throw new Error(`games.json: HTTP ${r.status}`)
-    return r.json()
-  })
-  return cache
+export async function loadGames(): Promise<Game[]> {
+  const r = await fetch(`${import.meta.env.BASE_URL}data/games.json`)
+  if (!r.ok) throw new Error(`games.json: HTTP ${r.status}`)
+  return r.json()
 }
 
-export function eventOf(f: Filters): EventDef {
-  return EVENTS.find((e) => e.id === f.event) ?? EVENTS[0]
-}
+export const eventOf = (f: Filters) => EVENTS.find((e) => e.id === f.event) ?? EVENTS[0]
 
 /** Event, players and votes narrow the pool of games. */
 export function filterGames(games: Game[], f: Filters): Game[] {
-  const ev = eventOf(f)
+  const cats = eventOf(f).categories
   const pl = PLAYERS.find((p) => p.id === f.players) ?? PLAYERS[0]
-  return games.filter((g) => {
-    if (g.v < f.votes) return false
-    if (ev.categories && !g.c.some((c) => ev.categories!.includes(c))) return false
-    if (pl.id !== 'any') {
+  return games.filter(
+    (g) =>
+      g.v >= f.votes &&
+      (!cats || g.c.some((c) => cats.includes(c))) &&
       // the game's player range must overlap the requested range
-      if (g.p0 == null || g.p1 == null) return false
-      if (g.p0 > pl.max || g.p1 < pl.min) return false
-    }
-    return true
-  })
+      (pl.id === 'any' || (g.p0 != null && g.p1 != null && g.p0 <= pl.max && g.p1 >= pl.min)),
+  )
 }
 
 /** Duration and complexity limits don't remove games — they mark what fits the night. */
-export function fitsNight(g: Game, f: Filters): boolean {
-  return g.t != null && g.t > 0 && g.t <= f.maxDuration && g.w != null && g.w > 0 && g.w <= f.maxComplexity
-}
+export const fitsNight = (g: Game, f: Filters) =>
+  !!g.t && g.t <= f.maxDuration && !!g.w && g.w <= f.maxComplexity
 
-export const fmtNum = (x: number, d = 1) => x.toLocaleString('pt-PT', { minimumFractionDigits: d, maximumFractionDigits: d })
-
+export const fmtNum = (x: number, d = 1) =>
+  x.toLocaleString('pt-PT', { minimumFractionDigits: d, maximumFractionDigits: d })
+export const fmtInt = (x: number) => x.toLocaleString('pt-PT')
+export const fmtPlayers = (g: Game) => (g.p0 === g.p1 ? `${g.p0}` : `${g.p0}–${g.p1}`)
 export const bggUrl = (g: Game) => `https://boardgamegeek.com/boardgame/${g.id}`
