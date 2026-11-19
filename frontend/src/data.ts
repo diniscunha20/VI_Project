@@ -10,36 +10,49 @@ export interface Game {
   r: number | null // BGG bayesian average rating
   v: number // number of ratings
   c: string[] // categories
+  b: (0 | 1 | 2 | null)[] | null // BGG player poll for 1..7, 8+: 0 not recommended, 1 recommended, 2 best
 }
 
-export const EVENTS = [
-  { id: 'halloween', label: 'Halloween', categories: ['Horror', 'Zombies'] },
-  { id: 'queima', label: 'Queima das Fitas', categories: ['Party Game'] },
-  { id: 'crianca', label: 'Dia da Criança', categories: ["Children's Game"] },
-  { id: 'todos', label: 'Todos os jogos', categories: null }, // null = all games
-]
+/** Shelf capacity of the ludoteca (set by Carlos): the collection can't grow past this. */
+export const CAPACITY = 250
 
-export const PLAYERS = [
-  { id: 'any', label: 'Qualquer', min: 1, max: 99 },
-  { id: '1', label: '1 (solo)', min: 1, max: 1 },
-  { id: '2', label: '2', min: 2, max: 2 },
-  { id: '2-4', label: '2–4', min: 2, max: 4 },
-  { id: '4-8', label: '4–8', min: 4, max: 8 },
-  { id: '8+', label: '8+', min: 8, max: 99 },
-]
+/** A themed night created by Carlos. Its games always come from the collection. */
+export interface LudoEvent {
+  id: string
+  name: string
+  gameIds: number[]
+}
 
-export const VOTES = [30, 100, 500, 1000, 5000]
-export const DURATIONS = [30, 45, 60, 90, 120, 180]
-export const COMPLEXITIES = [1.5, 2, 2.5, 3, 3.5, 4, 5]
+/** Filter value for "no event": every game in the collection. */
+export const ALL_EVENT = 'all'
+
+/** Slider domains. Players: 8 stands for "8+". Votes use discrete, roughly log-spaced stops. */
+export const PLAYERS_RANGE = { min: 1, max: 8 }
+export const VOTE_STOPS = [30, 50, 100, 250, 500, 1000, 2500, 5000, 10000]
+export const DURATION_RANGE = { min: 15, max: 240, step: 15 }
+export const COMPLEXITY_RANGE = { min: 1, max: 5, step: 0.1 }
+/** BGG bayesian rating; the minimum means "no limit". */
+export const RATING_RANGE = { min: 5, max: 8.5, step: 0.1 }
 
 export const DEFAULT_FILTERS = {
-  event: 'halloween',
-  players: '4-8',
+  event: ALL_EVENT,
+  minPlayers: 4,
+  maxPlayers: 8,
   votes: 30,
   maxDuration: 60,
   maxComplexity: 2.5,
+  minRating: RATING_RANGE.min,
 }
 export type Filters = typeof DEFAULT_FILTERS
+
+export const anyPlayers = (f: Filters) => f.minPlayers <= PLAYERS_RANGE.min && f.maxPlayers >= PLAYERS_RANGE.max
+export const fmtPlayerCount = (n: number) => (n >= PLAYERS_RANGE.max ? `${PLAYERS_RANGE.max}+` : `${n}`)
+export const fmtPlayerRange = (f: Filters) =>
+  anyPlayers(f)
+    ? 'qualquer nº'
+    : f.minPlayers === f.maxPlayers
+      ? fmtPlayerCount(f.minPlayers)
+      : `${f.minPlayers}–${fmtPlayerCount(f.maxPlayers)}`
 
 export async function loadGames(): Promise<Game[]> {
   const r = await fetch(`${import.meta.env.BASE_URL}data/games.json`)
@@ -47,24 +60,25 @@ export async function loadGames(): Promise<Game[]> {
   return r.json()
 }
 
-export const eventOf = (f: Filters) => EVENTS.find((e) => e.id === f.event) ?? EVENTS[0]
-
-/** Event, players and votes narrow the pool of games. */
-export function filterGames(games: Game[], f: Filters): Game[] {
-  const cats = eventOf(f).categories
-  const pl = PLAYERS.find((p) => p.id === f.players) ?? PLAYERS[0]
-  return games.filter(
+/** Event (or the whole collection), players and votes narrow the pool of games. */
+export function filterGames(owned: Game[], f: Filters, event: LudoEvent | null): Game[] {
+  const inEvent = event ? new Set(event.gameIds) : null
+  const any = anyPlayers(f)
+  const max = f.maxPlayers >= PLAYERS_RANGE.max ? Infinity : f.maxPlayers // 8 = 8+
+  return owned.filter(
     (g) =>
       g.v >= f.votes &&
-      (!cats || g.c.some((c) => cats.includes(c))) &&
+      (!inEvent || inEvent.has(g.id)) &&
       // the game's player range must overlap the requested range
-      (pl.id === 'any' || (g.p0 != null && g.p1 != null && g.p0 <= pl.max && g.p1 >= pl.min)),
+      (any || (g.p0 != null && g.p1 != null && g.p0 <= max && g.p1 >= f.minPlayers)),
   )
 }
 
 /** Duration and complexity limits don't remove games — they mark what fits the night. */
 export const fitsNight = (g: Game, f: Filters) =>
-  !!g.t && g.t <= f.maxDuration && !!g.w && g.w <= f.maxComplexity
+  !!g.t && g.t <= f.maxDuration && !!g.w && g.w <= f.maxComplexity && (!hasMinRating(f) || (g.r ?? 0) >= f.minRating)
+
+export const hasMinRating = (f: Filters) => f.minRating > RATING_RANGE.min
 
 export const fmtNum = (x: number, d = 1) =>
   x.toLocaleString('pt-PT', { minimumFractionDigits: d, maximumFractionDigits: d })

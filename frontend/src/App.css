@@ -149,12 +149,7 @@
   border-radius: 4px;
   padding: 14px 18px;
 }
-.panel.status {
-  color: var(--ink-2);
-  padding: 40px;
-  text-align: center;
-}
-.panel.error {
+.panel.status.error {
   color: var(--accent);
 }
 .panel-head {
@@ -165,33 +160,186 @@
 }
 
 /* ---------- filters ---------- */
+.filters-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
 .filters-row {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px 14px;
-  margin-top: 6px;
+  align-items: flex-start;
+  gap: 12px 28px;
+  margin-top: 10px;
 }
-.filters-row label {
+.filter {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 6px;
+}
+.filter-label {
   font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--ink-2);
 }
-.filters-row select {
-  min-width: 120px;
-  padding: 5px 6px;
-  font: inherit;
+.filter-label b {
+  margin-left: 4px;
   font-size: 13px;
+  font-weight: 600;
   text-transform: none;
   letter-spacing: 0;
   color: var(--ink);
-  background: var(--surface);
+  font-variant-numeric: tabular-nums;
+}
+
+/* filter groups: what narrows the pool vs. the night's limits (marked, not hidden) */
+.filter-group {
+  flex: 1 1 380px;
+  min-width: 0;
+}
+.filter-group-label {
+  padding-bottom: 4px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--grid);
+  font-size: 11px;
+  color: var(--ink-3);
+}
+.filter-group.night .filter-group-label {
+  color: var(--accent);
+  border-bottom-color: var(--accent-soft);
+}
+.filter-group-body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+}
+.filter-group-body > .slider {
+  flex: 1 1 160px;
+}
+
+/* segmented control (event) */
+.segmented {
+  display: inline-flex;
   border: 1.5px solid var(--ink);
-  border-radius: 3px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.segmented button {
+  padding: 5px 14px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 0;
+  border-left: 1px solid var(--border);
+  cursor: pointer;
+}
+.segmented button:first-child {
+  border-left: 0;
+}
+.segmented button:hover:not(.on) {
+  background: var(--surface-2);
+}
+.segmented button.on {
+  color: #fff;
+  background: var(--ink);
+}
+
+/* sliders: native range inputs on a custom track */
+.slider-track {
+  position: relative;
+  height: 18px;
+  margin: 0 7px; /* thumb radius, so the fill lines up with the thumb centre */
+}
+.slider-track::before,
+.slider-fill {
+  content: '';
+  position: absolute;
+  top: 7px;
+  height: 4px;
+  border-radius: 2px;
+}
+.slider-track::before {
+  left: 0;
+  right: 0;
+  background: var(--grid);
+}
+.slider-fill {
+  background: var(--ink);
+}
+.night .slider-fill {
+  background: var(--accent);
+}
+.slider-track input {
+  position: absolute;
+  inset: 0 -7px;
+  width: calc(100% + 14px);
+  height: 18px;
+  margin: 0;
+  background: transparent;
+  pointer-events: none; /* only the thumbs are interactive, so two inputs can share a track */
+  -webkit-appearance: none;
+  appearance: none;
+}
+.slider-track input.on-top {
+  z-index: 1;
+}
+.slider-track input::-webkit-slider-runnable-track {
+  background: transparent;
+}
+.slider-track input::-moz-range-track {
+  background: transparent;
+}
+.slider-track input::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  margin-top: 0;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  pointer-events: auto;
+  cursor: grab;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.slider-track input::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  pointer-events: auto;
+  cursor: grab;
+}
+.night .slider-track input::-webkit-slider-thumb {
+  border-color: var(--accent);
+}
+.night .slider-track input::-moz-range-thumb {
+  border-color: var(--accent);
+}
+.slider-track input:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.slider-ticks {
+  position: relative;
+  height: 12px;
+  margin: 0 7px;
+  font-size: 10px;
+  color: var(--ink-3);
+}
+.slider-ticks span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+/* keep the end labels inside the track so they don't run into the next slider */
+.slider-ticks span:first-child {
+  transform: translateX(-7px);
+}
+.slider-ticks span:last-child {
+  transform: translateX(calc(-100% + 7px));
 }
 .btn {
   margin-left: auto;
@@ -500,4 +648,322 @@ table.games {
   .brand {
     width: auto;
   }
+}
+
+/* players heatmap: colour-only cells, the chosen player counts as a soft column band */
+.heatmap {
+  width: 100%;
+  margin-top: 12px;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  table-layout: fixed;
+}
+.heatmap th,
+.heatmap td {
+  padding: 0;
+  border-bottom: 1px solid var(--grid);
+}
+.heatmap thead th {
+  padding: 6px 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-3);
+  border-bottom: 1px solid var(--border);
+}
+.heatmap .hm-game {
+  width: 32%;
+  padding: 0 12px 0 0;
+  text-align: left;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.heatmap thead .hm-game {
+  padding-left: 0;
+}
+.heatmap tbody .hm-game a {
+  color: var(--ink);
+  text-decoration: none;
+}
+.heatmap tbody .hm-game a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.heatmap .hm-col {
+  text-align: center;
+}
+.heatmap .hm-best {
+  width: 13%;
+  padding-left: 16px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.heatmap .hm-rating {
+  width: 7%;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.heatmap tbody .hm-best {
+  font-weight: 600;
+  color: var(--ink);
+}
+.heatmap tbody .hm-rating {
+  color: var(--ink-2);
+}
+/* chosen player counts: orange header + light band down the column */
+.heatmap thead th.picked {
+  color: var(--accent);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.heatmap .picked {
+  background: var(--accent-soft);
+}
+.heatmap tbody tr:hover {
+  background: var(--surface-2);
+}
+.heatmap tbody tr:hover .picked {
+  background: #f7dccb;
+}
+.hm-cell {
+  height: 32px;
+  text-align: center;
+}
+.hm-cell span {
+  display: block;
+  height: 22px;
+  margin: 0 2px;
+  border-radius: 3px;
+}
+/* sequential blue: distinct from the orange "fits the night" accent */
+.lv-2 {
+  background: #1f4e79;
+}
+.lv-1 {
+  background: #7ea6cf;
+}
+.lv-0 {
+  background: #dfe6ee;
+}
+.lv-none {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--grid);
+}
+.hm-cell .lv-none {
+  background: repeating-linear-gradient(135deg, transparent 0 4px, var(--grid) 4px 5px);
+  box-shadow: none;
+}
+.sw.lv-none {
+  background: repeating-linear-gradient(135deg, transparent 0 2px, var(--border) 2px 3px);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.sw-picked {
+  background: var(--accent-soft);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.more {
+  margin-top: 8px;
+}
+.panel.status,
+.status {
+  padding: 40px;
+  text-align: center;
+  color: var(--ink-2);
+}
+
+/* ---------- collection & events pages ---------- */
+.panel-title {
+  font-size: 15px;
+  font-weight: 700;
+}
+.text-input,
+.select-label select {
+  padding: 6px 9px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1.5px solid var(--ink);
+  border-radius: 4px;
+}
+.text-input:focus-visible,
+.select-label select:focus-visible {
+  outline: 2px solid var(--accent-soft);
+  border-color: var(--accent);
+}
+.text-input.search {
+  width: 100%;
+  margin-top: 12px;
+}
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.select-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.check input,
+.check-col input {
+  accent-color: var(--accent);
+}
+a.btn {
+  display: inline-block;
+  color: var(--ink);
+  text-decoration: none;
+}
+.btn-quiet {
+  border-color: var(--border);
+  color: var(--ink-2);
+}
+.segmented.wrap {
+  flex-wrap: wrap;
+}
+.segmented.small button {
+  padding: 4px 10px;
+  font-size: 12px;
+}
+.segmented .count {
+  margin-left: 4px;
+  font-size: 11px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.segmented button.on .count {
+  color: rgb(255 255 255 / 0.7);
+}
+.filter-event {
+  flex: 1 1 auto;
+}
+.filter-link {
+  align-self: flex-end;
+  padding-bottom: 6px;
+  font-size: 12px;
+  color: var(--accent);
+  text-decoration: none;
+}
+.filter-link:hover {
+  text-decoration: underline;
+}
+
+.capacity {
+  min-width: 170px;
+  font-size: 12px;
+  color: var(--ink-2);
+  text-align: right;
+}
+.capacity b {
+  font-size: 15px;
+  color: var(--ink);
+}
+.capacity-bar {
+  height: 5px;
+  margin-top: 4px;
+  background: var(--grid);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.capacity-bar div {
+  height: 100%;
+  background: var(--accent);
+}
+.sidebar-foot {
+  margin-top: auto;
+}
+.capacity-big {
+  margin-top: 6px;
+  font-size: 26px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.capacity-big span {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--ink-3);
+}
+
+.event-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+}
+.inline-form {
+  display: flex;
+  gap: 8px;
+}
+.event-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.title-input {
+  padding: 2px 6px;
+  margin-left: -7px;
+  font-size: 18px;
+  font-weight: 700;
+  border-color: transparent;
+}
+.title-input:hover {
+  border-color: var(--border);
+}
+.picker-filters {
+  margin-top: 14px;
+}
+.picker-filters .btn {
+  margin-left: auto;
+}
+.games.picker tbody tr {
+  cursor: pointer;
+}
+.games.picker tbody tr:hover td {
+  background: var(--surface-2);
+}
+.check-col {
+  width: 28px;
+}
+
+/* ---------- pagination ---------- */
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 10px;
+  font-size: 12.5px;
+}
+.pager-pages {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.pager-num {
+  min-width: 30px;
+  padding: 4px 8px;
+}
+.pager-num.on {
+  color: #fff;
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.picker-filters .text-input.search {
+  flex: 1;
+  width: auto;
+  min-width: 220px;
+  margin-top: 0;
 }

@@ -1,7 +1,7 @@
 import * as d3 from 'd3'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { esc, hideTip, one, showTip, transition, useWidth } from '../chart'
-import { bggUrl, eventOf, fitsNight, fmtInt, fmtNum, fmtPlayers, type Filters, type Game } from '../data'
+import { bggUrl, fitsNight, hasMinRating, fmtInt, fmtNum, fmtPlayers, type Filters, type Game } from '../data'
 
 type Domain = { x: [number, number]; y: [number, number] }
 type Pt = { g: Game; fit: boolean; w: number; r: number }
@@ -12,7 +12,7 @@ const SIZE = 8 // marker side (px)
 const N_LABEL_FIT = 8
 const N_LABEL_REST = 4
 
-export function ComplexityView({ games, filters }: { games: Game[]; filters: Filters }) {
+export function ComplexityView({ games, filters, scope }: { games: Game[]; filters: Filters; scope: string }) {
   const [wrapRef, width] = useWidth<HTMLDivElement>()
   const svgRef = useRef<SVGSVGElement>(null)
   const tipRef = useRef<HTMLDivElement>(null)
@@ -80,7 +80,7 @@ export function ComplexityView({ games, filters }: { games: Game[]; filters: Fil
     one(root, 'text', 'axis-title y-title').attr('x', -M.left).attr('y', -14).text('Nota ↑')
 
     // complexity limit
-    const lim = one(root, 'g', 'ref ref-limit')
+    const lim = one(root, 'g', 'ref ref-limit ref-complexity')
     one(lim, 'line', 'ref-line').attr('y1', -10).attr('y2', h)
     one(lim, 'text', 'ref-text').attr('x', 5).attr('y', -14).text(`limite da noite: ${fmtNum(filters.maxComplexity)}`)
     const m = filters.maxComplexity
@@ -88,6 +88,15 @@ export function ComplexityView({ games, filters }: { games: Game[]; filters: Fil
       .transition(t)
       .attr('transform', `translate(${x(m)},0)`)
       .style('opacity', m >= dom.x[0] && m <= dom.x[1] ? 1 : 0)
+
+    // rating limit (horizontal), only when a minimum is set
+    const rl = one(root, 'g', 'ref ref-limit ref-rating')
+    one(rl, 'line', 'ref-line').attr('x1', 0).attr('x2', w)
+    one(rl, 'text', 'ref-text').attr('x', w).attr('y', -5).attr('text-anchor', 'end').text(`nota mínima: ${fmtNum(filters.minRating)}`)
+    const rm = filters.minRating
+    rl.transition(t)
+      .attr('transform', `translate(0,${y(rm)})`)
+      .style('opacity', hasMinRating(filters) && rm >= dom.y[0] && rm <= dom.y[1] ? 1 : 0)
 
     // points
     const px = (p: Pt) => x(p.w) - SIZE / 2
@@ -208,9 +217,8 @@ export function ComplexityView({ games, filters }: { games: Game[]; filters: Fil
       })
       .on('mouseleave.tip', hide)
       .on('dblclick', () => setZoomState(null))
-  }, [width, pts, zoom, filters.maxComplexity, pinned, wrapRef, games])
+  }, [width, pts, zoom, filters, pinned, wrapRef, games])
 
-  const ev = eventOf(filters)
 
   return (
     <section className="panel chart-panel">
@@ -218,7 +226,7 @@ export function ComplexityView({ games, filters }: { games: Game[]; filters: Fil
         <div>
           <h2>
             Complexidade × nota · {fmtInt(pts.length)} jogos
-            {ev.categories ? ` de ${ev.label}` : ''}
+            {scope}
           </h2>
         </div>
         {zoom && (
@@ -239,7 +247,7 @@ export function ComplexityView({ games, filters }: { games: Game[]; filters: Fil
           <i className="sw sw-light" /> não cabe
         </span>
         <span>
-          <i className="sw-line sw-line-accent" /> limite de complexidade
+          <i className="sw-line sw-line-accent" /> limites de complexidade e nota
         </span>
         {corr != null && <span>Pearson r = {fmtNum(corr, 2)}</span>}
       </div>

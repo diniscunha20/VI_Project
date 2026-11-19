@@ -1,7 +1,9 @@
 import * as d3 from 'd3'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { esc, hideTip, one, showTip, transition, useWidth } from '../chart'
-import { bggUrl, eventOf, fitsNight, fmtInt, fmtNum, fmtPlayers, type Filters, type Game } from '../data'
+import { Pagination } from '../components/Pagination'
+import { usePagination } from '../components/usePagination'
+import { bggUrl, fitsNight, fmtInt, fmtNum, fmtPlayers, type Filters, type Game } from '../data'
 
 interface Bin {
   i: number
@@ -15,8 +17,9 @@ const N_BINS = 7 // 0–30 … 150–180, > 180
 const HEIGHT = 340
 const M = { top: 34, right: 16, bottom: 46, left: 44 }
 const GAP = 2 // between the orange and grey segments
+const PAGE = 15
 
-export function DurationView({ games, filters }: { games: Game[]; filters: Filters }) {
+export function DurationView({ games, filters, scope }: { games: Game[]; filters: Filters; scope: string }) {
   const [wrapRef, width] = useWidth<HTMLDivElement>()
   const svgRef = useRef<SVGSVGElement>(null)
   const tipRef = useRef<HTMLDivElement>(null)
@@ -156,13 +159,14 @@ export function DurationView({ games, filters }: { games: Game[]; filters: Filte
   }, [width, bins, median, filters.maxDuration, selected, wrapRef])
 
   const sel = selected != null ? bins[selected] : null
-  const ev = eventOf(filters)
+  // another bar or new filters → back to page 1
+  const paged = usePagination(sel?.games ?? [], PAGE, `${selected}|${JSON.stringify(filters)}`)
 
   return (
     <section className="panel chart-panel">
       <h2>
         Duração · {fmtInt(withTime.length)} jogos
-        {ev.categories ? ` de ${ev.label}` : ''}
+        {scope}
       </h2>
       <div className="chart-wrap" ref={wrapRef}>
         <svg ref={svgRef} className="chart histogram" height={HEIGHT} role="img" aria-label="Histograma das durações" />
@@ -204,7 +208,7 @@ export function DurationView({ games, filters }: { games: Game[]; filters: Filte
               </tr>
             </thead>
             <tbody>
-              {sel.games.slice(0, 15).map((g) => (
+              {paged.rows.map((g) => (
                 <tr key={g.id} className={fitsNight(g, filters) ? 'fits' : ''}>
                   <td>
                     <a href={bggUrl(g)} target="_blank" rel="noreferrer">
@@ -222,6 +226,7 @@ export function DurationView({ games, filters }: { games: Game[]; filters: Filte
               ))}
             </tbody>
           </table>
+          <Pagination pager={paged.pager} />
         </div>
       )}
     </section>

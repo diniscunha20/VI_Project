@@ -19,7 +19,13 @@ QUERY = """
 SELECT "game.id", "details.name", "details.yearpublished",
        "details.minplayers", "details.maxplayers", "details.playingtime",
        "stats.averageweight", "stats.bayesaverage", "stats.usersrated",
-       "attributes.boardgamecategory"
+       "attributes.boardgamecategory",
+       "polls.suggested_numplayers.1", "polls.suggested_numplayers.2",
+       "polls.suggested_numplayers.3", "polls.suggested_numplayers.4",
+       "polls.suggested_numplayers.5", "polls.suggested_numplayers.6",
+       "polls.suggested_numplayers.7", "polls.suggested_numplayers.8",
+       "polls.suggested_numplayers.9", "polls.suggested_numplayers.10",
+       "polls.suggested_numplayers.Over"
 FROM BoardGames
 WHERE "game.type" = 'boardgame' AND "stats.usersrated" >= ?
 """
@@ -29,10 +35,22 @@ def split(s):
     return [x.strip() for x in s.split(",") if x.strip()] if s else []
 
 
+# BGG "suggested number of players" poll: winning answer per player count
+POLL = {"NotRecommended": 0, "Recommended": 1, "Best": 2}
+
+
+def best_players(poll):
+    """Poll level for 1..7 players and 8+ (best answer among 8, 9, 10, Over)."""
+    levels = [POLL.get(v) for v in poll]
+    over = [x for x in levels[7:] if x is not None]
+    out = levels[:7] + [max(over) if over else None]
+    return out if any(x is not None for x in out) else None
+
+
 def main():
     con = sqlite3.connect(DB)
     games = []
-    for (gid, name, year, minp, maxp, time, weight, bayes, votes, cats) in con.execute(QUERY, (MIN_VOTES,)):
+    for (gid, name, year, minp, maxp, time, weight, bayes, votes, cats, *poll) in con.execute(QUERY, (MIN_VOTES,)):
         games.append({
             "id": int(gid),
             "n": name,
@@ -44,6 +62,7 @@ def main():
             "r": round(bayes, 3) if bayes else None,
             "v": int(votes),
             "c": split(cats),
+            "b": best_players(poll),
         })
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(games, ensure_ascii=False, separators=(",", ":")))
