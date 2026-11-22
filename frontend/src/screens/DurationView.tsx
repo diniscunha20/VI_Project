@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { esc, hideTip, one, showTip, transition, useWidth } from '../chart'
 import { Pagination } from '../components/Pagination'
 import { usePagination } from '../components/usePagination'
-import { bggUrl, fitsNight, fmtInt, fmtNum, fmtPlayers, type Filters, type Game } from '../data'
+import { gameUrl, fitsNight, fmtInt, fmtNum, fmtPlayers, type Filters, type Game } from '../data'
 
 interface Bin {
   i: number
@@ -211,7 +211,7 @@ export function DurationView({ games, filters, scope }: { games: Game[]; filters
               {paged.rows.map((g) => (
                 <tr key={g.id} className={fitsNight(g, filters) ? 'fits' : ''}>
                   <td>
-                    <a href={bggUrl(g)} target="_blank" rel="noreferrer">
+                    <a href={gameUrl(g)}>
                       {g.n}
                     </a>
                     {g.y ? <span className="muted"> ({g.y})</span> : null}

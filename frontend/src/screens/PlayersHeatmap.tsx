@@ -1,6 +1,6 @@
 import { Pagination } from '../components/Pagination'
 import { usePagination } from '../components/usePagination'
-import { anyPlayers, bggUrl, fitsNight, fmtNum, type Filters, type Game } from '../data'
+import { anyPlayers, gameUrl, fitsNight, fmtNum, type Filters, type Game } from '../data'
 
 const COLS = [1, 2, 3, 4, 5, 6, 7, 8] // 8 = 8+
 const LEVEL = ['não recomendado', 'recomendado', 'melhor'] // BGG poll: Not recommended / Recommended / Best
@@ -65,7 +65,7 @@ export function PlayersHeatmap({ games, filters, scope }: { games: Game[]; filte
               {paged.rows.map((g) => (
                 <tr key={g.id}>
                   <th className="hm-game" scope="row">
-                    <a href={bggUrl(g)} target="_blank" rel="noreferrer">
+                    <a href={gameUrl(g)}>
                       {g.n}
                     </a>
                   </th>

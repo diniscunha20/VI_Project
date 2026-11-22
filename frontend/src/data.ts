@@ -1,8 +1,17 @@
 // Games exported from data/database.sqlite by scripts/export_games.py
 export interface Game {
+  exactPoll?: (0 | 1 | 2 | null)[] | null
+  picture?: string | null
+  thumbnail?: string | null
+  mechanics?: string[]
+  wishlist: number | null
+  owners: number | null
+  shop?: { copies: number; available: number; end: string; requests: number[]; uses: number[] }
   id: number
   n: string // name
   y: number | null // year published
+  languageDependence?: string | null
+  minAge: number | null
   p0: number | null // min players
   p1: number | null // max players
   t: number | null // playing time (min)
@@ -45,6 +54,14 @@ export const DEFAULT_FILTERS = {
 }
 export type Filters = typeof DEFAULT_FILTERS
 
+// The extra duration stop leaves long games and unknown durations in the catalogue.
+export const STOCK_FILTERS: Filters = {
+  ...DEFAULT_FILTERS,
+  minPlayers: PLAYERS_RANGE.min,
+  maxDuration: DURATION_RANGE.max + DURATION_RANGE.step,
+  maxComplexity: COMPLEXITY_RANGE.max,
+}
+
 export const anyPlayers = (f: Filters) => f.minPlayers <= PLAYERS_RANGE.min && f.maxPlayers >= PLAYERS_RANGE.max
 export const fmtPlayerCount = (n: number) => (n >= PLAYERS_RANGE.max ? `${PLAYERS_RANGE.max}+` : `${n}`)
 export const fmtPlayerRange = (f: Filters) =>
@@ -55,7 +72,7 @@ export const fmtPlayerRange = (f: Filters) =>
       : `${f.minPlayers}–${fmtPlayerCount(f.maxPlayers)}`
 
 export async function loadGames(): Promise<Game[]> {
-  const r = await fetch(`${import.meta.env.BASE_URL}data/games.json`)
+  const r = await fetch(`${import.meta.env.BASE_URL}data/games.json`, { cache: 'no-cache' })
   if (!r.ok) throw new Error(`games.json: HTTP ${r.status}`)
   return r.json()
 }
@@ -84,4 +101,5 @@ export const fmtNum = (x: number, d = 1) =>
   x.toLocaleString('pt-PT', { minimumFractionDigits: d, maximumFractionDigits: d })
 export const fmtInt = (x: number) => x.toLocaleString('pt-PT')
 export const fmtPlayers = (g: Game) => (g.p0 === g.p1 ? `${g.p0}` : `${g.p0}–${g.p1}`)
+export const gameUrl = (g: Game) => `#jogo?id=${g.id}`
 export const bggUrl = (g: Game) => `https://boardgamegeek.com/boardgame/${g.id}`

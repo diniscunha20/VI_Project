@@ -5,6 +5,7 @@ import {
   DURATION_RANGE,
   PLAYERS_RANGE,
   RATING_RANGE,
+  STOCK_FILTERS,
   VOTE_STOPS,
   fmtInt,
   fmtNum,
@@ -14,23 +15,25 @@ import {
   type LudoEvent,
 } from '../data'
 
-type Props = { filters: Filters; events: LudoEvent[]; nOwned: number; onChange: (f: Filters) => void }
+type Props = { filters: Filters; events?: LudoEvent[]; nOwned?: number; onChange: (f: Filters) => void }
 
 export function FilterBar({ filters, events, nOwned, onChange }: Props) {
   const set = (patch: Partial<Filters>) => onChange({ ...filters, ...patch })
-  const isDefault = (Object.keys(DEFAULT_FILTERS) as (keyof Filters)[]).every((k) => filters[k] === DEFAULT_FILTERS[k])
+  const catalogue = events === undefined
+  const defaults = catalogue ? STOCK_FILTERS : DEFAULT_FILTERS
+  const isDefault = (Object.keys(defaults) as (keyof Filters)[]).every((k) => filters[k] === defaults[k])
   const voteIdx = Math.max(0, VOTE_STOPS.indexOf(filters.votes))
 
   return (
     <section className="panel filters">
       <div className="filters-head">
         <div className="panel-kicker">Filtrar jogos</div>
-        <button className="btn btn-small" disabled={isDefault} onClick={() => onChange(DEFAULT_FILTERS)}>
+        <button className="btn btn-small" disabled={isDefault} onClick={() => onChange(defaults)}>
           Limpar
         </button>
       </div>
 
-      <div className="filters-row">
+      {events && <div className="filters-row">
         {/* few, mutually exclusive options → segmented control instead of a dropdown */}
         <div className="filter filter-event">
           <span className="filter-label">Evento</span>
@@ -53,7 +56,7 @@ export function FilterBar({ filters, events, nOwned, onChange }: Props) {
         <a className="filter-link" href="#eventos">
           Gerir eventos →
         </a>
-      </div>
+      </div>}
 
       <div className="filters-row">
         <div className="filter-group">
@@ -84,19 +87,20 @@ export function FilterBar({ filters, events, nOwned, onChange }: Props) {
         </div>
 
         <div className="filter-group night">
-          <div className="filter-group-label">Limites da noite · marcam a laranja, não escondem</div>
+          <div className="filter-group-label">{catalogue ? 'Duração, complexidade e nota' : 'Limites da noite · marcam a laranja, não escondem'}</div>
           <div className="filter-group-body">
             <Slider
               label="Duração máx."
-              value={`${filters.maxDuration} min`}
+              value={catalogue && filters.maxDuration === STOCK_FILTERS.maxDuration ? 'qualquer' : `${filters.maxDuration} min`}
               {...DURATION_RANGE}
+              max={catalogue ? STOCK_FILTERS.maxDuration : DURATION_RANGE.max}
               v={filters.maxDuration}
               ticks={[15, 60, 120, 180, 240].map((v) => ({ v, label: `${v}` }))}
               onChange={(v) => set({ maxDuration: v })}
             />
             <Slider
               label="Complexidade máx."
-              value={fmtNum(filters.maxComplexity)}
+              value={catalogue && filters.maxComplexity === COMPLEXITY_RANGE.max ? 'qualquer' : fmtNum(filters.maxComplexity)}
               {...COMPLEXITY_RANGE}
               v={filters.maxComplexity}
               ticks={[1, 2, 3, 4, 5].map((v) => ({ v, label: `${v}` }))}

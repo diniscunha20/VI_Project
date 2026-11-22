@@ -1,7 +1,7 @@
 import * as d3 from 'd3'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { esc, hideTip, one, showTip, transition, useWidth } from '../chart'
-import { bggUrl, fitsNight, hasMinRating, fmtInt, fmtNum, fmtPlayers, type Filters, type Game } from '../data'
+import { gameUrl, fitsNight, hasMinRating, fmtInt, fmtNum, fmtPlayers, type Filters, type Game } from '../data'
 
 type Domain = { x: [number, number]; y: [number, number] }
 type Pt = { g: Game; fit: boolean; w: number; r: number }
@@ -12,7 +12,7 @@ const SIZE = 8 // marker side (px)
 const N_LABEL_FIT = 8
 const N_LABEL_REST = 4
 
-export function ComplexityView({ games, filters, scope }: { games: Game[]; filters: Filters; scope: string }) {
+export function ComplexityView({ games, filters, scope, selectedIds }: { games: Game[]; filters: Filters; scope: string; selectedIds?: Set<number> }) {
   const [wrapRef, width] = useWidth<HTMLDivElement>()
   const svgRef = useRef<SVGSVGElement>(null)
   const tipRef = useRef<HTMLDivElement>(null)
@@ -25,10 +25,10 @@ export function ComplexityView({ games, filters, scope }: { games: Game[]; filte
     () =>
       games
         .filter((g) => g.w && g.r)
-        .map((g) => ({ g, fit: fitsNight(g, filters), w: g.w!, r: g.r! }))
+        .map((g) => ({ g, fit: selectedIds?.has(g.id) ?? fitsNight(g, filters), w: g.w!, r: g.r! }))
         // draw grey first so the orange games sit on top
         .sort((a, b) => Number(a.fit) - Number(b.fit) || a.r - b.r),
-    [games, filters],
+    [games, filters, selectedIds],
   )
   const nFit = pts.filter((p) => p.fit).length
   const corr = pts.length < 3 ? null : pearson(pts)
@@ -255,9 +255,9 @@ export function ComplexityView({ games, filters, scope }: { games: Game[]; filte
       {pinned && (
         <div className="pinned-card">
           <div>
-            <div className="panel-kicker">{fitsNight(pinned, filters) ? 'Cabe na noite' : 'Não cabe na noite'}</div>
+            <div className="panel-kicker">{(selectedIds?.has(pinned.id) ?? fitsNight(pinned, filters)) ? 'Cabe na noite' : 'Não cabe na noite'}</div>
             <h3>
-              <a href={bggUrl(pinned)} target="_blank" rel="noreferrer">
+              <a href={gameUrl(pinned)}>
                 {pinned.n}
               </a>{' '}
               {pinned.y && <span className="muted">({pinned.y})</span>}

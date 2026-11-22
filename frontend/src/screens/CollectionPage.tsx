@@ -1,7 +1,7 @@
 import { useDeferredValue, useMemo, useState } from 'react'
 import { Pagination } from '../components/Pagination'
 import { usePagination } from '../components/usePagination'
-import { CAPACITY, bggUrl, fmtInt, fmtNum, fmtPlayers, type Game } from '../data'
+import { CAPACITY, gameUrl, fmtInt, fmtNum, fmtPlayers, type Game } from '../data'
 import type { LibraryApi } from '../library'
 
 const RESULTS_PAGE = 15
@@ -62,7 +62,7 @@ export function CollectionPage({ games, lib }: { games: Game[]; lib: LibraryApi 
         <div className="panel-head">
           <div>
             <h2 className="panel-title">Catálogo BGG · {fmtInt(games.length)} jogos</h2>
-            <p className="sub">Todos os jogos do dataset, para adicionar à coleção. Só jogos da coleção aparecem nos gráficos e nos eventos.</p>
+            <p className="sub">Todos os jogos do dataset, para adicionar à coleção. Os eventos usam os jogos da coleção.</p>
           </div>
           <Capacity n={lib.owned.length} />
         </div>
@@ -202,7 +202,7 @@ export function CollectionPage({ games, lib }: { games: Game[]; lib: LibraryApi 
 export function GameName({ g }: { g: Game }) {
   return (
     <>
-      <a href={bggUrl(g)} target="_blank" rel="noreferrer">
+      <a href={gameUrl(g)} onClick={e => e.stopPropagation()}>
         {g.n}
       </a>
       {g.y ? <span className="muted"> ({g.y})</span> : null}

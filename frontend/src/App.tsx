@@ -5,8 +5,11 @@ import { useLibrary } from './library'
 import { CollectionPage } from './screens/CollectionPage'
 import { ComplexityView } from './screens/ComplexityView'
 import { DurationView } from './screens/DurationView'
+import { GamePage } from './screens/GamePage'
 import { EventsPage } from './screens/EventsPage'
 import { PlayersHeatmap } from './screens/PlayersHeatmap'
+import { StockOpportunities } from './screens/StockOpportunities'
+import { readRequirement } from './stock'
 import './App.css'
 
 // chart pages show one or more views, stacked, over the filtered collection
@@ -19,27 +22,36 @@ const CHART_PAGES = {
   },
 }
 const MANAGE_PAGES = {
+  oportunidades: { label: 'Oportunidades de stock', question: 'Que títulos considerar para a coleção?' },
+  jogo: { label: 'Ficha do jogo', question: '' },
   colecao: { label: 'Coleção', question: 'Que jogos tenho na prateleira?' },
   eventos: { label: 'Eventos', question: 'Que jogos da coleção vão para cada noite?' },
 }
 type PageId = keyof typeof CHART_PAGES | keyof typeof MANAGE_PAGES
-const PAGE_IDS: PageId[] = ['duracao', 'jogos', 'colecao', 'eventos']
+const PAGE_IDS: PageId[] = ['duracao', 'jogos', 'colecao', 'oportunidades', 'eventos', 'jogo']
 
-const pageFromHash = (): PageId => {
-  const h = location.hash.slice(1) as PageId
+const pageFromHash = (hash: string): PageId => {
+  const h = hash.slice(1).split('?')[0] as PageId
   return PAGE_IDS.includes(h) ? h : 'duracao'
 }
 
 export default function App() {
-  const [page, setPage] = useState(pageFromHash)
+  const [hash, setHash] = useState(location.hash)
+  const page = pageFromHash(hash)
+  const requirement = useMemo(() => readRequirement(hash), [hash])
   const [filters, setFilters] = useState(DEFAULT_FILTERS)
   const [games, setGames] = useState<Game[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const lib = useLibrary(games)
+  const game = useMemo(() => {
+    if (page !== 'jogo') return undefined
+    const id = Number(new URLSearchParams(hash.split('?')[1]).get('id'))
+    return games?.find(item => item.id === id)
+  }, [games, page, hash])
 
   useEffect(() => {
     loadGames().then(setGames, (e: Error) => setError(e.message))
-    const onHash = () => setPage(pageFromHash())
+    const onHash = () => setHash(location.hash)
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
@@ -74,7 +86,7 @@ export default function App() {
       <div className="body">
         <nav className="sidebar">
           <NavGroup label="Planear evento" ids={['duracao', 'jogos']} page={page} />
-          <NavGroup label="Ludoteca" ids={['colecao', 'eventos']} page={page} />
+          <NavGroup label="Ludoteca" ids={['colecao', 'eventos']} page={page === 'oportunidades' ? 'colecao' : page} />
           <div className="sidebar-foot">
             <div className="nav-label">Capacidade da ludoteca</div>
             <div className="capacity-big">
@@ -87,16 +99,24 @@ export default function App() {
         <main className="main">
           <div className="page-head">
             <div>
-              <h1>{label}</h1>
-              <p className="sub">{question}</p>
+              <h1>{game?.n ?? label}</h1>
+              {game ? <p className="sub">{[game.y, lib.ownedIds.has(game.id) ? 'Na coleção' : 'Fora da coleção'].filter(Boolean).join(' · ')}</p> : question && <p className="sub">{question}</p>}
             </div>
             <div className="crumb">{chart ? 'Planear evento' : 'Ludoteca'}</div>
           </div>
 
+          {(page === 'colecao' || page === 'oportunidades') && <nav className="toolbar" aria-label="Coleção">
+            <a className="btn" href="#colecao" aria-current={page === 'colecao' ? 'page' : undefined}>Catálogo e coleção</a>
+            <a className="btn" href="#oportunidades" aria-current={page === 'oportunidades' ? 'page' : undefined}>Oportunidades de stock</a>
+          </nav>}
           {error ? (
             <div className="panel status error">Erro a carregar dados: {error}</div>
           ) : !games || !lib.ready ? (
             <div className="panel status">A carregar jogos…</div>
+          ) : page === 'jogo' ? (
+            game ? <GamePage key={game.id} game={game} games={games}/> : <div className="panel status">Jogo não encontrado. <a href="#colecao">Abrir catálogo</a></div>
+          ) : page === 'oportunidades' ? (
+            <StockOpportunities games={games} lib={lib} requirement={requirement}/>
           ) : page === 'colecao' ? (
             <CollectionPage games={games} lib={lib} />
           ) : page === 'eventos' ? (

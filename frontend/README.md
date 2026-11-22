@@ -76,3 +76,11 @@ export default defineConfig([
 ])
 
 ```
+
+### Oportunidades de stock
+
+O gráfico compara os totais de pessoas com cada jogo na wishlist (laranja, `stats.wishing`) e de pessoas que já têm o jogo (cinzento, `stats.owned`). Execute `python3 scripts/export_games.py` na raiz para atualizar o catálogo a partir da base BGG.
+
+Opcionalmente, `data/shop/AAAA-MM-DD.json` (data final) fornece dados locais por título, por exemplo `{"13":{"copies":2,"available":1,"requests":[0,0],"uses":[0,0]}}`. Os pares indicam totais observados em dois períodos consecutivos de 30 dias, do anterior para o atual. O aviso de possível excesso exige pelo menos um exemplar disponível e zero pedidos e utilizações em ambos os períodos. Cada entrada na prateleira local representa um exemplar quando não há contagem da loja.
+
+As fichas resolvem a capa pela API de imagens do Geekdo através de `/bgg-cover/<id>` no servidor Vite. Em alojamento estático usam as miniaturas de `scripts/bgg_thumbnails.json`, associadas por ID do jogo a partir de [BGG Ranking Historicals](https://github.com/beefsack/bgg-ranking-historicals/blob/master/2024-01-01.csv) e [TidyTuesday](https://github.com/rfordatascience/tidytuesday/tree/master/data/2022/2022-01-25).
