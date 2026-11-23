@@ -1,11 +1,12 @@
-import { useDeferredValue, useMemo, useState } from 'react'
+import * as d3 from 'd3'
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { esc, hideTip, one, showTip, transition, useWidth } from '../chart'
 import { FilterBar } from '../components/FilterBar'
 import { Pagination } from '../components/Pagination'
 import { usePagination } from '../components/usePagination'
-import { filterGames, fmtInt, hasMinRating, STOCK_FILTERS, type Game } from '../data'
+import { filterGames, fmtInt, gameUrl, hasMinRating, STOCK_FILTERS, type Game } from '../data'
 import type { LibraryApi } from '../library'
 import { matchesGroup, type Requirement } from '../stock'
-import { GameName } from './CollectionPage'
 
 type StockSort = 'wishlist' | 'owners' | 'closest' | 'surplus'
 
@@ -42,6 +43,7 @@ export function StockOpportunities({ games, lib, requirement }: {
   const rows = useMemo(() => [...(group?.[1] ?? [])].sort((a, b) =>
     sortScore(b, sort) - sortScore(a, sort) || a.n.localeCompare(b.n)
   ), [group, sort])
+  // shared axis for the whole category (not just the page) so rows and pages compare
   const max = rows.reduce((m, game) => Math.max(m, game.owners ?? 0, game.wishlist ?? 0), 1)
   const page = usePagination(rows, 12, JSON.stringify([group?.[0], requirement, sort, shown]))
   return <>
@@ -70,35 +72,169 @@ export function StockOpportunities({ games, lib, requirement }: {
           <option value="surplus">Maior vantagem da wishlist sobre proprietários</option>
         </select></label>
       </div>
-      <div className="stock-key"><span>Já têm o jogo</span><span>Na wishlist</span></div>
-      <div className="stock-row stock-axis"><strong>Título</strong><div>Número de pessoas no BGG
-        <div className="stock-ticks"><span>0</span><span>{fmtInt(max)}</span></div>
-      </div></div>
-      {page.rows.map((game) => {
-        const { owners, wishlist } = game
-        const owned = lib.ownedIds.has(game.id)
-        const shop = game.shop
-        const copies = shop?.copies ?? 1
-        const excess = owned && shop && shop.available > 0 && shop.requests.length === 2 && shop.uses.length === 2 &&
-          shop.requests.every(n => n === 0) && shop.uses.every(n => n === 0)
-        return <div className="stock-row" key={game.id}>
-          <div><GameName g={game}/><small>{owned ? `Na coleção · ${copies} ${copies === 1 ? 'exemplar' : 'exemplares'}` : 'Fora da coleção'}</small>
-            {excess && <small>Possível excesso de stock · {shop.available} disponíveis, sem pedidos nem utilização nos dois períodos até {shop.end}.</small>}
-          </div>
-          <div>
-            <div className="stock-track" aria-hidden="true">
-              {owners != null && wishlist != null && <i className="stock-line" style={{
-                left: `${100 * Math.min(owners, wishlist) / max}%`,
-                width: `${100 * Math.abs(owners - wishlist) / max}%`,
-              }}/>}
-              {owners != null && <i className="stock-dot" style={{left: `${100 * owners / max}%`}}/>}
-              {wishlist != null && <i className="stock-dot wishlist" style={{left: `${100 * wishlist / max}%`}}/>}
-            </div>
-            <small>Já têm o jogo: {owners == null ? 'sem dados' : fmtInt(owners)} · Na wishlist: {wishlist == null ? 'sem dados' : fmtInt(wishlist)}</small>
-          </div>
-        </div>
-      })}
+      <StockDotPlot rows={page.rows} max={max} lib={lib} />
       <Pagination pager={page.pager}/>
     </section>}
   </>
 }
+
+const ROW = 44
+const HEAD = 34
+const CHAR = 6.6 // approx. px per character at 13px
+
+const fmtAxis = (t: number) => (t >= 1000 ? `${fmtInt(t / 1000)} mil` : fmtInt(t))
+const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, Math.max(1, n - 1))}…` : s)
+
+type StockRow = { g: Game; owned: boolean; status: string; excess: string | null }
+
+/** Cleveland dot plot: per title, BGG owners (grey) vs wishlist (blue) on one shared axis. */
+function StockDotPlot({ rows, max, lib }: { rows: Game[]; max: number; lib: LibraryApi }) {
+  const [wrapRef, width] = useWidth<HTMLDivElement>()
+  const svgRef = useRef<SVGSVGElement>(null)
+  const tipRef = useRef<HTMLDivElement>(null)
+
+  const data: StockRow[] = useMemo(
+    () =>
+      rows.map((g) => {
+        const owned = lib.ownedIds.has(g.id)
+        const shop = g.shop
+        const copies = shop?.copies ?? 1
+        const excess =
+          owned && shop && shop.available > 0 && shop.requests.length === 2 && shop.uses.length === 2 &&
+          shop.requests.every((n) => n === 0) && shop.uses.every((n) => n === 0)
+            ? `Possível excesso de stock: ${shop.available} disponíveis, sem pedidos nem uso até ${shop.end}.`
+            : null
+        return { g, owned, status: owned ? `Na coleção · ${copies} ${copies === 1 ? 'exemplar' : 'exemplares'}` : 'Fora da coleção', excess }
+      }),
+    [rows, lib.ownedIds],
+  )
+
+  useEffect(() => {
+    if (!width || !svgRef.current) return
+    const height = HEAD + data.length * ROW
+    const svg = d3.select(svgRef.current).attr('viewBox', `0 0 ${width} ${height}`).attr('height', height)
+    const t = transition(svg, 400)
+    const nameW = Math.round(width * 0.4)
+    const x = d3.scaleLinear().domain([0, max]).nice(5).range([nameW + 8, width - 12])
+    const y = d3
+      .scaleBand<number>()
+      .domain(data.map((d) => d.g.id))
+      .range([HEAD, height])
+
+    // legend (left of the axis) and axis with gridlines through every row
+    const legend = one(svg, 'g', 'dp-legend').attr('transform', `translate(0,${HEAD - 14})`)
+    const items = [
+      { cls: 'owners', label: 'Já têm o jogo' },
+      { cls: 'wishlist', label: 'Na wishlist' },
+    ]
+    legend
+      .selectAll<SVGGElement, (typeof items)[number]>('g')
+      .data(items)
+      .join((enter) => {
+        const g = enter.append('g')
+        g.append('circle').attr('r', 4.5).attr('cy', -4)
+        g.append('text').attr('x', 9)
+        return g
+      })
+      .attr('transform', (_, i) => `translate(${4 + i * 110},0)`)
+      .call((g) => g.select('circle').attr('class', (d) => `dp-dot ${d.cls}`))
+      .call((g) => g.select('text').text((d) => d.label))
+
+    one(svg, 'g', 'axis dp-axis')
+      .attr('transform', `translate(0,${HEAD - 8})`)
+      .transition(t)
+      .call(d3.axisTop(x).ticks(5).tickSize(0).tickPadding(4).tickFormat((v) => fmtAxis(+v)))
+      .call((g) => g.select('.domain').remove())
+    one(svg, 'g', 'dp-grid')
+      .selectAll<SVGLineElement, number>('line')
+      .data(x.ticks(5))
+      .join('line')
+      .attr('y1', HEAD)
+      .attr('y2', height)
+      .transition(t)
+      .attr('x1', (v) => x(v))
+      .attr('x2', (v) => x(v))
+    one(svg, 'line', 'dp-rule').attr('x1', 0).attr('x2', width).attr('y1', HEAD).attr('y2', HEAD)
+
+    const row = one(svg, 'g', 'dp-rows')
+      .selectAll<SVGGElement, StockRow>('g.dp-row')
+      .data(data, (d) => d.g.id)
+      .join((enter) => {
+        const g = enter
+          .append('g')
+          .attr('class', 'dp-row')
+          .attr('transform', (d) => `translate(0,${y(d.g.id)})`)
+          .style('opacity', 0)
+        g.append('rect').attr('class', 'dp-row-bg')
+        g.append('line').attr('class', 'dp-row-rule')
+        g.append('a').attr('class', 'dp-name').append('text')
+        g.append('text').attr('class', 'dp-status')
+        g.append('line').attr('class', 'dp-line')
+        g.append('circle').attr('class', 'dp-dot owners').attr('r', 5)
+        g.append('circle').attr('class', 'dp-dot wishlist').attr('r', 5)
+        return g
+      })
+    row.transition(t).style('opacity', 1).attr('transform', (d) => `translate(0,${y(d.g.id)})`)
+
+    const mid = ROW / 2
+    row.select('rect.dp-row-bg').attr('width', width).attr('height', ROW)
+    row.select('line.dp-row-rule').attr('x2', width).attr('y1', ROW).attr('y2', ROW)
+    row
+      .select('a.dp-name')
+      .attr('href', (d) => gameUrl(d.g))
+      .select('text')
+      .attr('y', mid - 3)
+      .text((d) => clip(d.g.y ? `${d.g.n} (${d.g.y})` : d.g.n, Math.floor((nameW - 8) / CHAR)))
+    row
+      .select('text.dp-status')
+      .attr('y', mid + 13)
+      .attr('class', (d) => `dp-status${d.excess ? ' warn' : ''}`)
+      .text((d) => (d.excess ? `${d.status} · possível excesso de stock` : d.status))
+
+    const xo = (d: StockRow) => x(d.g.owners ?? 0)
+    const xw = (d: StockRow) => x(d.g.wishlist ?? 0)
+    row
+      .select('line.dp-line')
+      .attr('y1', mid)
+      .attr('y2', mid)
+      .style('display', (d) => (d.g.owners != null && d.g.wishlist != null ? null : 'none'))
+      .transition(t)
+      .attr('x1', (d) => Math.min(xo(d), xw(d)))
+      .attr('x2', (d) => Math.max(xo(d), xw(d)))
+    row
+      .select('circle.owners')
+      .attr('cy', mid)
+      .style('display', (d) => (d.g.owners != null ? null : 'none'))
+      .transition(t)
+      .attr('cx', xo)
+    row
+      .select('circle.wishlist')
+      .attr('cy', mid)
+      .style('display', (d) => (d.g.wishlist != null ? null : 'none'))
+      .transition(t)
+      .attr('cx', xw)
+
+    const value = (v: number | null) => (v == null ? 'sem dados' : fmtInt(v))
+    row
+      .on('mousemove', (ev: MouseEvent, d) =>
+        showTip(
+          tipRef.current!,
+          wrapRef.current!,
+          ev,
+          `<div class="tip-title">${esc(d.g.n)}</div>
+          <div class="tip-row"><span><i class="sw dp-sw owners"></i>Já têm o jogo</span><b>${value(d.g.owners)}</b></div>
+          <div class="tip-row"><span><i class="sw dp-sw wishlist"></i>Na wishlist</span><b>${value(d.g.wishlist)}</b></div>
+          ${d.excess ? `<div class="tip-sub accent">${esc(d.excess)}</div>` : ''}`,
+        ),
+      )
+      .on('mouseleave', () => hideTip(tipRef.current))
+  }, [width, data, max, wrapRef])
+
+  return (
+    <div className="chart-wrap" ref={wrapRef}>
+      <svg ref={svgRef} className="chart dotplot-svg" role="img" aria-label="Proprietários e wishlist no BGG por título" />
+      <div className="tooltip" ref={tipRef} />
+    </div>
+  )
+}
+

@@ -50,3 +50,18 @@ export function hideTip(tip: HTMLElement | null) {
 
 export const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
+
+/** BGG player poll colours, sequential blues (not the orange accent); index = level 0 não / 1 rec. / 2 melhor. */
+export const POLL_FILL = ['#dfe6ee', '#7ea6cf', '#1f4e79']
+
+/** Diagonal hatch fill for "outside the box / no data" cells; returns the url() to use as fill. */
+export function hatchPattern(svg: Sel, id: string, color = '#e6e9ed') {
+  const p = one(one(svg, 'defs', 'defs'), 'pattern', `hatch-${id}`)
+    .attr('id', `hatch-${id}`)
+    .attr('width', 6)
+    .attr('height', 6)
+    .attr('patternUnits', 'userSpaceOnUse')
+    .attr('patternTransform', 'rotate(45)')
+  one(p, 'rect', 'hatch-line').attr('width', 1.2).attr('height', 6).attr('fill', color)
+  return `url(#hatch-${id})`
+}
