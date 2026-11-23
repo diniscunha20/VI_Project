@@ -114,7 +114,7 @@ export default function App() {
           ) : !games || !lib.ready ? (
             <div className="panel status">A carregar jogos…</div>
           ) : page === 'jogo' ? (
-            game ? <GamePage key={game.id} game={game} games={games}/> : <div className="panel status">Jogo não encontrado. <a href="#colecao">Abrir catálogo</a></div>
+            game ? <GamePage key={game.id} game={game} games={games} lib={lib}/> : <div className="panel status">Jogo não encontrado. <a href="#colecao">Abrir catálogo</a></div>
           ) : page === 'oportunidades' ? (
             <StockOpportunities games={games} lib={lib} requirement={requirement}/>
           ) : page === 'colecao' ? (
