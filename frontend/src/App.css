@@ -1480,15 +1480,6 @@ a.btn {
 .program-settings input[type=number] { width: 94px; }
 .program-empty { padding: 30px 12px; text-align: center; background: var(--surface-2); margin-top: 18px; }
 .program-scroll { overflow-x: auto; margin: 20px 0; }
-.program-board { min-width: 420px; }
-.program-row { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 12px; align-items: center; border-bottom: 1px solid var(--border); padding: 7px 0; }
-.program-axis { position: relative; height: 18px; font-size: 12px; font-variant-numeric: tabular-nums; }
-.program-axis span { position: absolute; transform: translateX(-50%); }
-.program-axis span:first-child { transform: none; }
-.program-axis span:last-child { transform: translateX(-100%); }
-.program-track { display: flex; height: 34px; background: var(--surface-2); }
-.program-track button { flex: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: #dce1e6; color: var(--ink); border: 0; box-shadow: inset 0 0 0 1px white; border-radius: 4px; padding: 0; font-weight: 600; cursor: pointer; }
-.program-track .free-slot { background: var(--accent-soft); color: #953d0b; box-shadow: inset 0 0 0 1px var(--accent); }
 .table-name { text-align: left; border: 0; border-left: 3px solid transparent; padding: 4px 8px; background: transparent; cursor: pointer; }
 .table-name[aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); }
 .program small { display: block; color: var(--ink-2); }
@@ -1504,3 +1495,91 @@ a.btn {
 .program-options span { white-space: nowrap; color: var(--accent); }
 .program-actions { display: flex; gap: 4px; }
 .program-actions button { background: var(--surface-2); border: 1px solid var(--border); border-radius: 3px; padding: 3px 7px; cursor: pointer; }
+
+/* event program timeline (D3) */
+.chart-wrap.program-chart {
+  margin-top: 0;
+}
+.program-svg {
+  display: block;
+}
+.program-svg .pt-head {
+  font-size: 12px;
+  font-weight: 700;
+  fill: var(--ink);
+}
+.program-svg .pt-axis text {
+  font-size: 12px;
+  fill: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.program-svg .pt-grid line {
+  stroke: var(--border);
+  stroke-dasharray: 2 3;
+}
+.program-svg .pt-row {
+  cursor: pointer;
+  outline: none;
+}
+.program-svg .pt-row-bg {
+  fill: transparent;
+}
+.program-svg .pt-row:hover .pt-row-bg {
+  fill: var(--surface-2);
+}
+.program-svg .pt-row.is-active .pt-row-bg {
+  fill: var(--accent-soft);
+}
+.program-svg .pt-row:focus-visible .pt-row-bg {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.program-svg .pt-name {
+  font-size: 13px;
+  font-weight: 700;
+  fill: var(--ink);
+}
+.program-svg .pt-seats {
+  font-size: 11.5px;
+  fill: var(--ink-2);
+}
+.program-svg .pt-track {
+  fill: var(--surface-2);
+}
+.program-svg .pt-block {
+  cursor: pointer;
+}
+.program-svg .pt-block rect {
+  fill: #dce1e6;
+}
+.program-svg .pt-block:hover rect {
+  fill: #c9d0d8;
+}
+.program-svg .pt-block text {
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--ink);
+  pointer-events: none;
+}
+.program-svg .pt-block.free rect {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+  stroke-dasharray: 4 3;
+}
+.program-svg .pt-block.free text {
+  fill: #953d0b;
+}
+.program-options button:disabled {
+  cursor: not-allowed;
+  background: var(--surface-2);
+}
+.program-options button:disabled b {
+  font-weight: 500;
+  color: var(--ink-3);
+}
+.program-options button:disabled span {
+  color: var(--ink-3);
+}
+.program-options button:disabled:hover {
+  background: var(--surface-2);
+}
