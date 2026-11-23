@@ -3,6 +3,7 @@ import { Pagination } from '../components/Pagination'
 import { usePagination } from '../components/usePagination'
 import { fmtInt, fmtNum, fmtPlayers } from '../data'
 import type { LibraryApi } from '../library'
+import { ProgramEditor } from './ProgramEditor'
 import { GameName } from './CollectionPage'
 
 const PAGE = 25
@@ -27,7 +28,7 @@ export function EventsPage({ lib, onShow }: { lib: LibraryApi; onShow: (eventId:
         <div className="panel-head">
           <div>
             <h2 className="panel-title">Os meus eventos</h2>
-            <p className="sub">Cada evento é uma lista de jogos escolhidos da coleção. Aparece no filtro “Evento” dos gráficos.</p>
+            <p className="sub">Escolha os jogos de cada evento e organize as partidas por mesa.</p>
           </div>
         </div>
         <div className="event-bar">
@@ -73,6 +74,7 @@ export function EventsPage({ lib, onShow }: { lib: LibraryApi; onShow: (eventId:
 
 function EventEditor({ lib, eventId, onShow }: { lib: LibraryApi; eventId: string; onShow: (eventId: string) => void }) {
   const ev = lib.events.find((e) => e.id === eventId)!
+  const [view, setView] = useState<'games' | 'program'>('program')
   const [name, setName] = useState(ev.name)
   const [query, setQuery] = useState('')
   const [theme, setTheme] = useState('')
@@ -141,6 +143,11 @@ function EventEditor({ lib, eventId, onShow }: { lib: LibraryApi; eventId: strin
         </div>
       </div>
 
+      <div className="segmented program-tabs" aria-label="Vista do evento">
+        <button aria-pressed={view === 'games'} className={view === 'games' ? 'on' : ''} onClick={() => setView('games')}>Jogos do evento</button>
+        <button aria-pressed={view === 'program'} className={view === 'program' ? 'on' : ''} onClick={() => setView('program')}>Programa</button>
+      </div>
+      {view === 'program' ? <ProgramEditor event={ev} owned={lib.owned} save={(program) => lib.setProgram(ev.id, program)} /> : <>
       <div className="toolbar picker-filters">
         <input className="text-input" type="search" placeholder="Procurar na coleção" value={query} onChange={(e) => setQuery(e.target.value)} />
         <label className="select-label">
@@ -203,6 +210,7 @@ function EventEditor({ lib, eventId, onShow }: { lib: LibraryApi; eventId: strin
         </tbody>
       </table>
       <Pagination pager={paged.pager} />
+      </>}
     </section>
   )
 }

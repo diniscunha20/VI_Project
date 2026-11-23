@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { CAPACITY, type Game, type LudoEvent } from './data'
+import { CAPACITY, type EventProgram, type Game, type LudoEvent } from './data'
 
 /**
  * Carlos's library: the games he owns (≤ CAPACITY) and the events he created from them.
@@ -88,7 +88,14 @@ export function useLibrary(games: Game[] | null) {
     removeGame: (id: number) =>
       update((l) => ({
         owned: l.owned.filter((x) => x !== id),
-        events: l.events.map((e) => ({ ...e, gameIds: e.gameIds.filter((x) => x !== id) })),
+        events: l.events.map((e) => ({
+          ...e,
+          gameIds: e.gameIds.filter((x) => x !== id),
+          program: e.program && {
+            ...e.program,
+            tables: e.program.tables.map((table) => ({ ...table, gameIds: table.gameIds.filter((x) => x !== id) })),
+          },
+        })),
       })),
 
     createEvent: (name: string) => {
@@ -105,6 +112,8 @@ export function useLibrary(games: Game[] | null) {
         const own = new Set(l.owned)
         return { ...l, events: l.events.map((e) => (e.id === id ? { ...e, gameIds: gameIds.filter((g) => own.has(g)) } : e)) }
       }),
+    setProgram: (id: string, program: EventProgram) =>
+      update((l) => ({ ...l, events: l.events.map((e) => e.id === id ? { ...e, program } : e) })),
     resetToStarter: () => {
       try {
         localStorage.removeItem(KEY)

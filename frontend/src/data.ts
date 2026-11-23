@@ -25,11 +25,18 @@ export interface Game {
 /** Shelf capacity of the ludoteca (set by Carlos): the collection can't grow past this. */
 export const CAPACITY = 250
 
+export interface EventProgram {
+  start: number // minutes since midnight
+  duration: number
+  tables: { id: string; name: string; seats: number; gameIds: number[] }[]
+}
+
 /** A themed night created by Carlos. Its games always come from the collection. */
 export interface LudoEvent {
   id: string
   name: string
   gameIds: number[]
+  program?: EventProgram
 }
 
 /** Filter value for "no event": every game in the collection. */
