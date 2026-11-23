@@ -1,8 +1,9 @@
 import * as d3 from 'd3'
-import { useEffect, useMemo, useState } from 'react'
-import { useWidth } from '../chart'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { esc, hatchPattern, hideTip, one, POLL_FILL, showTip, transition, useWidth } from '../chart'
 import { CAPACITY, bggUrl, fmtInt, fmtNum, fmtPlayers, gameUrl, type Game } from '../data'
 import type { LibraryApi } from '../library'
+import { compareUrl, similarGames } from '../similar'
 
 const LANGUAGE: Record<string, string> = {
   No: 'Sem texto',
@@ -41,33 +42,6 @@ function Cover({ game }: { game: Game }) {
       )}
     </div>
   )
-}
-
-function tagSimilarity(tags: Set<string>, other: string[]) {
-  const common = other.filter((tag) => tags.has(tag)).length
-  return common / (tags.size + other.length - common || 1)
-}
-
-function similarGames(game: Game, catalogue: Game[]) {
-  const mechanics = new Set(game.mechanics)
-  const categories = new Set(game.c)
-  return catalogue
-    .filter((other) => other.id !== game.id)
-    .map((other) => {
-      const sharedMechanics = tagSimilarity(mechanics, other.mechanics ?? [])
-      const sharedCategories = tagSimilarity(categories, other.c)
-      const duration = game.t && other.t ? Math.min(game.t, other.t) / Math.max(game.t, other.t) : 0
-      const weight = game.w && other.w ? 1 - Math.abs(game.w - other.w) / 4 : 0
-      const players =
-        game.p0 && game.p1 && other.p0 && other.p1
-          ? Math.max(0, Math.min(game.p1, other.p1) - Math.max(game.p0, other.p0) + 1) /
-            (Math.max(game.p1, other.p1) - Math.min(game.p0, other.p0) + 1)
-          : 0
-      const score = 4 * sharedMechanics + 3 * sharedCategories + duration + players + weight
-      return { other, score }
-    })
-    .sort((a, b) => b.score - a.score || a.other.id - b.other.id)
-    .slice(0, 6)
 }
 
 /** The game's identity and Carlos's decision in one place: facts on the left, collection status on the right. */
@@ -144,6 +118,9 @@ function Hero({ game, lib }: { game: Game; lib: LibraryApi }) {
             </button>
           </>
         )}
+        <a className="btn btn-small game-compare" href={compareUrl(game)}>
+          Encontrar parecidos
+        </a>
         <a className="game-bgg" href={bggUrl(game)} target="_blank" rel="noreferrer">
           Ver no BoardGameGeek ↗
         </a>
@@ -154,29 +131,69 @@ function Hero({ game, lib }: { game: Game; lib: LibraryApi }) {
 
 /** Compact 1–8+ row (same colours as the "Jogadores ideais" heatmap): the number sits in its cell. */
 function PlayerCells({ game }: { game: Game }) {
+  const svgRef = useRef<SVGSVGElement>(null)
+  const tipRef = useRef<HTMLDivElement>(null)
+  const wrapRef = useRef<HTMLDivElement>(null)
   const poll = game.b ?? game.exactPoll?.slice(0, 8) ?? null
   const inBox = (c: number) => game.p0 != null && game.p1 != null && game.p0 <= c && (c === 8 ? game.p1 >= 8 : game.p1 >= c)
   const level = (c: number) => (inBox(c) ? (poll?.[c - 1] ?? null) : null)
   const best = COLS.filter((c) => level(c) === 2)
-  if (!poll) return null
 
+  useEffect(() => {
+    if (!svgRef.current || !poll) return
+    const W = 30
+    const GAP = 3
+    const H = 26
+    const lvl = (c: number) =>
+      game.p0 != null && game.p1 != null && game.p0 <= c && (c === 8 ? game.p1 >= 8 : game.p1 >= c) ? (poll[c - 1] ?? null) : null
+    const svg = d3
+      .select(svgRef.current)
+      .attr('width', COLS.length * (W + GAP) - GAP)
+      .attr('height', H)
+    const hatch = hatchPattern(svg, 'players')
+    const cell = svg
+      .selectAll<SVGGElement, number>('g.pc')
+      .data(COLS)
+      .join((enter) => {
+        const g = enter.append('g').attr('class', 'pc')
+        g.append('rect').attr('width', W).attr('height', H).attr('rx', 3)
+        g.append('text')
+          .attr('x', W / 2)
+          .attr('y', H / 2 + 4)
+          .attr('text-anchor', 'middle')
+        return g
+      })
+      .attr('transform', (_, i) => `translate(${i * (W + GAP)},0)`)
+    cell
+      .select('rect')
+      .attr('fill', (c) => {
+        const v = lvl(c)
+        return v == null ? hatch : POLL_FILL[v]
+      })
+      .attr('class', (c) => (lvl(c) == null ? 'none' : ''))
+    cell
+      .select('text')
+      .attr('class', (c) => `lv-text-${lvl(c) ?? 'none'}`)
+      .text(colLabel)
+    cell
+      .on('mousemove', (ev: MouseEvent, c) => {
+        const v = lvl(c)
+        showTip(tipRef.current!, wrapRef.current!, ev, `<div class="tip-row"><span>${colLabel(c)} jogadores</span><b>${v == null ? 'fora da caixa' : POLL_LABEL[v]}</b></div>`)
+      })
+      .on('mouseleave', () => hideTip(tipRef.current))
+  }, [game, poll])
+
+  if (!poll) return null
   return (
     <div className="hero-players">
       <div className="hero-players-label">
         Melhor com <b>{best.length ? best.map(colLabel).join(', ') : '—'}</b>
         <span className="muted"> jogadores</span>
       </div>
-      <ol className="player-cells" aria-label="Votação BGG por nº de jogadores">
-        {COLS.map((c) => {
-          const v = level(c)
-          const what = v == null ? 'fora da caixa' : POLL_LABEL[v]
-          return (
-            <li key={c} className={v == null ? 'lv-none' : `lv-${v}`} title={`${colLabel(c)} jogadores: ${what}`}>
-              {colLabel(c)}
-            </li>
-          )
-        })}
-      </ol>
+      <div className="chart-wrap player-cells-wrap" ref={wrapRef}>
+        <svg ref={svgRef} className="player-cells-svg" role="img" aria-label="Votação BGG por nº de jogadores" />
+        <div className="tooltip" ref={tipRef} />
+      </div>
       <div className="player-key">
         <span><i className="lv-2" /> melhor</span>
         <span><i className="lv-1" /> recomendado</span>
@@ -250,10 +267,18 @@ function CollectionCompare({ game, owned }: { game: Game; owned: Game[] }) {
 }
 
 function CompareStrip({ metric: m, game, others, width }: { metric: Metric; game: Game; others: Game[]; width: number }) {
-  const [hover, setHover] = useState<{ g: Game; x: number; y: number } | null>(null)
-  const cap = (v: number) => (m.key === 't' ? Math.min(v, DURATION_CAP) : v)
+  const svgRef = useRef<SVGSVGElement>(null)
+  const tipRef = useRef<HTMLDivElement>(null)
+  const wrapRef = useRef<HTMLDivElement>(null)
   const value = game[m.key]
-  const { x, pts, median, below } = useMemo(() => {
+  const below = useMemo(() => {
+    const vals = others.map((g) => g[m.key]).filter((v): v is number => v != null && v > 0)
+    return value != null && vals.length ? Math.round((100 * vals.filter((v) => v < value).length) / vals.length) : null
+  }, [others, m, value])
+
+  useEffect(() => {
+    if (!svgRef.current || !width) return
+    const cap = (v: number) => (m.key === 't' ? Math.min(v, DURATION_CAP) : v)
     const withValue = others.filter((g) => g[m.key] != null && g[m.key]! > 0)
     const vals = withValue.map((g) => cap(g[m.key]!))
     const [d0, d1] = m.domain(value != null ? [...vals, value] : vals)
@@ -261,20 +286,72 @@ function CompareStrip({ metric: m, game, others, width }: { metric: Metric; game
     // deterministic vertical jitter so overlapping dots stay visible
     const jitter = (id: number) => 10 + (((id * 2654435761) % 1000) / 1000) * (STRIP_H - 20)
     const pts = withValue.map((g) => ({ g, x: x(cap(g[m.key]!)), y: jitter(g.id) }))
-    const below = value != null && vals.length ? Math.round((100 * vals.filter((v) => v < value).length) / vals.length) : null
-    return { x, pts, median: d3.median(vals), below }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [others, m, value, width])
-  const delaunay = useMemo(() => d3.Delaunay.from(pts, (p) => p.x, (p) => p.y), [pts])
-  const ticks = x.ticks(m.key === 't' ? 6 : 5)
+    const median = d3.median(vals)
 
-  const onMove = (ev: React.MouseEvent<SVGSVGElement>) => {
-    const r = ev.currentTarget.getBoundingClientRect()
-    const mx = ev.clientX - r.left
-    const my = ev.clientY - r.top
-    const p = pts.length ? pts[delaunay.find(mx, my)] : null
-    setHover(p && Math.hypot(p.x - mx, p.y - my) <= HIT ? p : null)
-  }
+    const svg = d3.select(svgRef.current).attr('width', width).attr('height', STRIP_H + 18)
+    const t = transition(svg, 400)
+
+    one(svg, 'g', 'axis cs-axis')
+      .attr('transform', `translate(0,${STRIP_H})`)
+      .call(
+        d3
+          .axisBottom(x)
+          .ticks(m.key === 't' ? 6 : 5)
+          .tickSize(0)
+          .tickPadding(6)
+          .tickFormat((v) => (m.key === 't' ? (+v >= DURATION_CAP ? `${v}+` : `${v}`) : fmtNum(+v, Number.isInteger(+v) ? 0 : 1))),
+      )
+      .call((g) => g.select('.domain').attr('class', 'domain compare-base'))
+
+    one(svg, 'g', 'cs-dots')
+      .selectAll<SVGCircleElement, (typeof pts)[number]>('circle')
+      .data(pts, (p) => p.g.id)
+      .join((enter) => enter.append('circle').attr('class', 'compare-dot').attr('r', 3).attr('cy', (p) => p.y).attr('cx', (p) => p.x))
+      .transition(t)
+      .attr('cx', (p) => p.x)
+      .attr('cy', (p) => p.y)
+
+    one(svg, 'line', 'compare-median')
+      .attr('y1', 4)
+      .attr('y2', STRIP_H)
+      .style('display', median == null ? 'none' : '')
+      .transition(t)
+      .attr('x1', x(median ?? 0))
+      .attr('x2', x(median ?? 0))
+
+    const mark = one(svg, 'g', 'compare-game').style('display', value == null ? 'none' : '')
+    one(mark, 'line', 'cg-line').attr('y1', 4).attr('y2', STRIP_H)
+    one(mark, 'circle', 'cg-dot').attr('cy', STRIP_H / 2).attr('r', 6.5)
+    if (value != null) mark.transition(t).attr('transform', `translate(${x(cap(value))},0)`)
+
+    const ring = one(svg, 'circle', 'compare-hover').attr('r', 5).style('display', 'none')
+
+    // hover/click snap to the nearest dot, only when it's close: no clicking on empty space
+    const delaunay = d3.Delaunay.from(pts, (p) => p.x, (p) => p.y)
+    let hover: (typeof pts)[number] | null = null
+    svg
+      .on('mousemove', (ev: MouseEvent) => {
+        const [mx, my] = d3.pointer(ev)
+        const p = pts.length ? pts[delaunay.find(mx, my)] : null
+        hover = p && Math.hypot(p.x - mx, p.y - my) <= HIT ? p : null
+        svg.classed('is-hovering', !!hover)
+        if (!hover) {
+          ring.style('display', 'none')
+          return hideTip(tipRef.current)
+        }
+        ring.style('display', null).attr('cx', hover.x).attr('cy', hover.y).raise()
+        showTip(tipRef.current!, wrapRef.current!, ev, `<div class="tip-title">${esc(hover.g.n)}</div><div class="tip-row"><span>${m.label}</span><b>${m.fmt(hover.g[m.key]!)}</b></div>`)
+      })
+      .on('mouseleave', () => {
+        hover = null
+        svg.classed('is-hovering', false)
+        ring.style('display', 'none')
+        hideTip(tipRef.current)
+      })
+      .on('click', () => {
+        if (hover) location.hash = gameUrl(hover.g)
+      })
+  }, [width, others, m, value])
 
   return (
     <div className="compare-row">
@@ -283,42 +360,9 @@ function CompareStrip({ metric: m, game, others, width }: { metric: Metric; game
         <b>{value != null ? m.fmt(value) : 'Sem dados'}</b>
         {below != null && <span className="muted">{m.rank(below)}</span>}
       </div>
-      <div className="compare-plot">
-        <svg
-          width={width}
-          height={STRIP_H + 18}
-          className={hover ? 'is-hovering' : ''}
-          role="img"
-          aria-label={`${m.label}: ${value != null ? m.fmt(value) : 'sem dados'}`}
-          onMouseMove={onMove}
-          onMouseLeave={() => setHover(null)}
-          onClick={() => hover && (location.hash = gameUrl(hover.g))}
-        >
-          <line className="compare-base" x1={PAD.left} x2={width - PAD.right} y1={STRIP_H} y2={STRIP_H} />
-          {ticks.map((t) => (
-            <text key={t} className="compare-tick" x={x(t)} y={STRIP_H + 14} textAnchor="middle">
-              {m.key === 't' && t >= DURATION_CAP ? `${t}+` : m.key === 't' ? t : fmtNum(t, Number.isInteger(t) ? 0 : 1)}
-            </text>
-          ))}
-          {pts.map((p) => (
-            <circle key={p.g.id} className="compare-dot" cx={p.x} cy={p.y} r={3} />
-          ))}
-          {median != null && (
-            <line className="compare-median" x1={x(median)} x2={x(median)} y1={4} y2={STRIP_H} />
-          )}
-          {value != null && (
-            <g className="compare-game" transform={`translate(${x(cap(value))},0)`}>
-              <line y1={4} y2={STRIP_H} />
-              <circle cy={STRIP_H / 2} r={6.5} />
-            </g>
-          )}
-          {hover && <circle className="compare-hover" cx={hover.x} cy={hover.y} r={5} />}
-        </svg>
-        {hover && (
-          <div className="compare-tip" style={{ left: hover.x, top: hover.y }}>
-            <b>{hover.g.n}</b> · {m.fmt(hover.g[m.key]!)}
-          </div>
-        )}
+      <div className="chart-wrap compare-plot" ref={wrapRef}>
+        <svg ref={svgRef} role="img" aria-label={`${m.label}: ${value != null ? m.fmt(value) : 'sem dados'}`} />
+        <div className="tooltip" ref={tipRef} />
       </div>
     </div>
   )
@@ -329,8 +373,15 @@ function Similar({ game, games, lib }: { game: Game; games: Game[]; lib: Library
   const full = lib.owned.length >= CAPACITY
   return (
     <section className="panel">
-      <h2 className="panel-title">Jogos parecidos</h2>
-      <p className="sub">Mesmas mecânicas e categorias, duração e complexidade parecidas.</p>
+      <div className="panel-head">
+        <div>
+          <h2 className="panel-title">Jogos parecidos</h2>
+          <p className="sub">Mesmas mecânicas e categorias, duração e complexidade parecidas.</p>
+        </div>
+        <a className="btn btn-small" href={compareUrl(game)}>
+          Comparar lado a lado →
+        </a>
+      </div>
       <table className="games">
         <thead>
           <tr>

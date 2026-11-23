@@ -650,91 +650,6 @@ table.games {
   }
 }
 
-/* players heatmap: colour-only cells, the chosen player counts as a soft column band */
-.heatmap {
-  width: 100%;
-  margin-top: 12px;
-  border-collapse: collapse;
-  font-size: 12.5px;
-  table-layout: fixed;
-}
-.heatmap th,
-.heatmap td {
-  padding: 0;
-  border-bottom: 1px solid var(--grid);
-}
-.heatmap thead th {
-  padding: 6px 0;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--ink-3);
-  border-bottom: 1px solid var(--border);
-}
-.heatmap .hm-game {
-  width: 32%;
-  padding: 0 12px 0 0;
-  text-align: left;
-  font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.heatmap thead .hm-game {
-  padding-left: 0;
-}
-.heatmap tbody .hm-game a {
-  color: var(--ink);
-  text-decoration: none;
-}
-.heatmap tbody .hm-game a:hover {
-  color: var(--accent);
-  text-decoration: underline;
-}
-.heatmap .hm-col {
-  text-align: center;
-}
-.heatmap .hm-best {
-  width: 13%;
-  padding-left: 16px;
-  text-align: left;
-  font-variant-numeric: tabular-nums;
-}
-.heatmap .hm-rating {
-  width: 7%;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-.heatmap tbody .hm-best {
-  font-weight: 600;
-  color: var(--ink);
-}
-.heatmap tbody .hm-rating {
-  color: var(--ink-2);
-}
-/* chosen player counts: orange header + light band down the column */
-.heatmap thead th.picked {
-  color: var(--accent);
-  box-shadow: inset 0 -2px 0 var(--accent);
-}
-.heatmap .picked {
-  background: var(--accent-soft);
-}
-.heatmap tbody tr:hover {
-  background: var(--surface-2);
-}
-.heatmap tbody tr:hover .picked {
-  background: #f7dccb;
-}
-.hm-cell {
-  height: 32px;
-  text-align: center;
-}
-.hm-cell span {
-  display: block;
-  height: 22px;
-  margin: 0 2px;
-  border-radius: 3px;
-}
 /* sequential blue: distinct from the orange "fits the night" accent */
 .lv-2 {
   background: #1f4e79;
@@ -748,10 +663,6 @@ table.games {
 .lv-none {
   background: transparent;
   box-shadow: inset 0 0 0 1px var(--grid);
-}
-.hm-cell .lv-none {
-  background: repeating-linear-gradient(135deg, transparent 0 4px, var(--grid) 4px 5px);
-  box-shadow: none;
 }
 .sw.lv-none {
   background: repeating-linear-gradient(135deg, transparent 0 2px, var(--border) 2px 3px);
@@ -971,22 +882,30 @@ a.btn {
 .stock-categories { display: grid; grid-template-columns: repeat(auto-fill,minmax(180px,1fr)); gap: 6px; max-height: 180px; overflow: auto; margin-top: 12px; }
 .stock-categories button { background: var(--surface-2); border: 1px solid var(--border); padding: 8px 10px; border-radius: 6px; text-align: left; cursor: pointer; }
 .stock-categories button[aria-pressed="true"] { border-color: #bd5314; background: #fff2e6; }
-.stock-categories small, .stock-row small { display: block; color: var(--ink-2); margin-top: 3px; }
+.stock-categories small, .dp-name small { display: block; color: var(--ink-2); margin-top: 3px; }
 .stock-filter a { margin-left: 1em; }
-.stock-key, .stock-ticks { display: flex; gap: 18px; font-size: 12px; }
-.stock-key { margin: 18px 0; }
-.stock-key span::before { content: ''; display: inline-block; border-radius: 50%; width: 10px; height: 10px; margin-right: 5px; background: #777; }
-.stock-key span:last-child::before, .stock-dot.wishlist { background: #dc6418; }
-.stock-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: center; gap: 24px; padding: 10px 8px; border-bottom: 1px solid var(--border); }
-.stock-axis { font-size: 13px; font-weight: 600; }
-.stock-ticks { justify-content: space-between; color: var(--ink-2); }
-.stock-track { position: relative; height: 18px; }
-.stock-line, .stock-dot { position: absolute; top: 50%; }
-.stock-line { height: 2px; background: #9f9891; transform: translateY(-50%); }
-.stock-dot { transform: translate(-50%,-50%); border-radius: 50%; width: 12px; height: 12px; background: #777; }
-.stock-dot.wishlist { width: 8px; height: 8px; }
 
-.toolbar a[aria-current="page"] { background: var(--ink); color: white; }
+.subnav {
+  align-self: flex-start;
+}
+.segmented a {
+  padding: 6px 16px;
+  font-size: 13px;
+  color: var(--ink);
+  text-decoration: none;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+}
+.segmented a:first-child {
+  border-left: 0;
+}
+.segmented a:hover:not(.on) {
+  background: var(--surface-2);
+}
+.segmented a.on {
+  color: #fff;
+  background: var(--ink);
+}
 .coverage-scroll { overflow-x: auto; }
 .coverage-grid { width: 100%; border-spacing: 4px; margin: 12px 0; text-align: center; }
 .coverage-grid button { width: 100%; padding: 5px; border: 1px solid transparent; border-radius: 4px; cursor: pointer; }
@@ -1126,36 +1045,6 @@ a.btn {
 .hero-players-label b {
   color: var(--ink);
 }
-.player-cells {
-  display: flex;
-  gap: 3px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.player-cells li {
-  width: 30px;
-  height: 26px;
-  display: grid;
-  place-items: center;
-  font-size: 12px;
-  font-weight: 600;
-  border-radius: 3px;
-  cursor: default;
-}
-.player-cells .lv-2,
-.player-cells .lv-1 {
-  color: #fff;
-}
-.player-cells .lv-0 {
-  color: var(--ink-2);
-}
-.player-cells .lv-none {
-  color: var(--ink-3);
-  font-weight: 400;
-  background: repeating-linear-gradient(135deg, transparent 0 4px, var(--grid) 4px 5px);
-  box-shadow: inset 0 0 0 1px var(--grid);
-}
 .player-key,
 .compare-key {
   display: flex;
@@ -1219,10 +1108,6 @@ a.btn {
 .compare-base {
   stroke: var(--border);
 }
-.compare-tick {
-  font-size: 10.5px;
-  fill: var(--ink-3);
-}
 .compare-dot {
   fill: var(--point);
   fill-opacity: 0.75;
@@ -1234,18 +1119,6 @@ a.btn {
   fill: var(--ink);
   stroke: var(--surface);
   stroke-width: 2;
-  pointer-events: none;
-}
-.compare-tip {
-  position: absolute;
-  z-index: 2;
-  padding: 4px 8px;
-  font-size: 12px;
-  white-space: nowrap;
-  color: #fff;
-  background: var(--ink);
-  border-radius: 4px;
-  transform: translate(-50%, calc(-100% - 8px));
   pointer-events: none;
 }
 .compare-median {
@@ -1275,4 +1148,325 @@ a.btn {
   .game-cover {
     width: 120px;
   }
+}
+
+/* ---------- compare page ---------- */
+.game-compare {
+  margin-left: auto;
+}
+.game-compare + .game-bgg {
+  margin-left: 0;
+}
+.compare-count {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.compare-tools {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin: 4px 0 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.compare-tools label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.picker-box {
+  position: relative;
+  min-width: 260px;
+}
+.picker-box .text-input {
+  width: 100%;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.picker-menu {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.08);
+}
+.picker-menu li {
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+.picker-menu li:hover {
+  background: var(--surface-2);
+}
+.compare-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 14px;
+}
+.compare-card {
+  display: flex;
+  flex-direction: column;
+  padding: 14px 16px 16px;
+  color: inherit;
+  text-decoration: none;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.compare-card:hover {
+  border-color: var(--ink-3);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.07);
+}
+.compare-card:hover h3 {
+  color: var(--accent);
+}
+.compare-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.compare-card.is-ref {
+  border: 1.5px solid var(--ink);
+}
+.compare-card .kicker {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.compare-card.is-ref .kicker {
+  color: var(--accent);
+}
+.compare-card h3 {
+  /* two lines reserved so the bars line up across cards */
+  display: -webkit-box;
+  min-height: 2.5em;
+  margin: 6px 0 2px;
+  overflow: hidden;
+  font-size: 17px;
+  line-height: 1.25;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.compare-card-sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 20px;
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+/* stock dot plot (D3): owners vs wishlist on one shared axis */
+.dotplot-svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.dotplot-svg .dp-legend text {
+  font-size: 12px;
+  fill: var(--ink-2);
+}
+.dotplot-svg .dp-axis text {
+  font-size: 11px;
+  fill: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.dotplot-svg .dp-grid line {
+  stroke: var(--grid);
+}
+.dotplot-svg .dp-rule {
+  stroke: var(--border);
+}
+.dotplot-svg .dp-row-bg {
+  fill: transparent;
+}
+.dotplot-svg .dp-row:hover .dp-row-bg {
+  fill: rgb(0 0 0 / 0.025);
+}
+.dotplot-svg .dp-row-rule {
+  stroke: var(--grid);
+}
+.dotplot-svg .dp-name text {
+  font-size: 13px;
+  fill: var(--ink);
+}
+.dotplot-svg .dp-name:hover text {
+  fill: var(--accent);
+  text-decoration: underline;
+}
+.dotplot-svg .dp-status {
+  font-size: 11.5px;
+  fill: var(--ink-3);
+}
+.dotplot-svg .dp-status.warn {
+  fill: var(--accent);
+}
+.dotplot-svg .dp-line {
+  stroke: var(--point);
+  stroke-width: 2;
+}
+.dp-dot.owners {
+  fill: var(--ink-2);
+}
+.dp-dot.wishlist {
+  fill: #3d7ab8;
+}
+.sw.dp-sw.owners {
+  background: var(--ink-2);
+  border-radius: 50%;
+}
+.sw.dp-sw.wishlist {
+  background: #3d7ab8;
+  border-radius: 50%;
+}
+
+/* heatmap drawn with D3 */
+.heatmap-svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.heatmap-svg .hm-band {
+  fill: var(--accent-soft);
+}
+.heatmap-svg .hm-h {
+  font-size: 11.5px;
+  font-weight: 600;
+  fill: var(--ink-3);
+}
+.heatmap-svg .hm-h.picked {
+  fill: var(--accent);
+}
+.heatmap-svg .hm-h-mark {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.heatmap-svg .hm-rule {
+  stroke: var(--border);
+}
+.heatmap-svg .hm-row-bg {
+  fill: transparent;
+}
+.heatmap-svg .hm-row:hover .hm-row-bg {
+  fill: rgb(0 0 0 / 0.025);
+}
+.heatmap-svg .hm-row-rule {
+  stroke: var(--grid);
+}
+.heatmap-svg .hm-name text {
+  font-size: 12.5px;
+  font-weight: 500;
+  fill: var(--ink);
+}
+.heatmap-svg .hm-name:hover text {
+  fill: var(--accent);
+  text-decoration: underline;
+}
+.heatmap-svg .hm-best {
+  font-size: 12.5px;
+  font-weight: 600;
+  fill: var(--ink);
+}
+.heatmap-svg .hm-rate {
+  font-size: 12.5px;
+  fill: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.heatmap-svg .hm-cell.none {
+  stroke: var(--grid);
+}
+
+/* game page strips and player cells (D3) */
+.chart-wrap.compare-plot,
+.chart-wrap.player-cells-wrap {
+  margin-top: 0;
+}
+.cs-axis text {
+  font-size: 10.5px;
+  fill: var(--ink-3);
+}
+.cs-axis .tick line {
+  display: none;
+}
+.player-cells-svg {
+  display: block;
+}
+.player-cells-svg rect.none {
+  stroke: var(--grid);
+}
+.player-cells-svg text {
+  font-size: 12px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.player-cells-svg .lv-text-2,
+.player-cells-svg .lv-text-1 {
+  fill: #fff;
+}
+.player-cells-svg .lv-text-0 {
+  fill: var(--ink-2);
+}
+.player-cells-svg .lv-text-none {
+  font-weight: 400;
+  fill: var(--ink-3);
+}
+
+/* comparison cards (D3) */
+.cmp-chart {
+  margin-top: 4px;
+}
+.cmp-chart svg {
+  display: block;
+  overflow: visible;
+}
+.cmp-chart .cmp-name {
+  font-size: 12.5px;
+  fill: var(--ink-2);
+}
+.cmp-chart .cmp-value,
+.cmp-chart .cmp-ideal {
+  font-size: 12.5px;
+  font-weight: 700;
+  fill: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.cmp-chart .cmp-bg {
+  fill: var(--surface-2);
+}
+.cmp-chart .cmp-bar,
+.cmp-chart .cmp-pill {
+  fill: var(--bar);
+}
+.cmp-chart .cmp-bar.is-ref,
+.cmp-chart .cmp-pill.is-ref {
+  fill: var(--ink);
+}
+.cmp-chart .cmp-tick {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.cmp-chart .cmp-axis {
+  font-size: 10.5px;
+  fill: var(--ink-3);
 }

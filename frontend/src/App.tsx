@@ -3,6 +3,7 @@ import { FilterBar } from './components/FilterBar'
 import { ALL_EVENT, CAPACITY, DEFAULT_FILTERS, filterGames, loadGames, type Game } from './data'
 import { useLibrary } from './library'
 import { CollectionPage } from './screens/CollectionPage'
+import { ComparePage } from './screens/ComparePage'
 import { ComplexityView } from './screens/ComplexityView'
 import { DurationView } from './screens/DurationView'
 import { GamePage } from './screens/GamePage'
@@ -26,9 +27,10 @@ const MANAGE_PAGES = {
   jogo: { label: 'Ficha do jogo', question: '' },
   colecao: { label: 'Coleção', question: 'Que jogos tenho na prateleira?' },
   eventos: { label: 'Eventos', question: 'Que jogos da coleção vão para cada noite?' },
+  comparar: { label: 'Comparar jogos', question: 'Como se compara um jogo com os mais parecidos?' },
 }
 type PageId = keyof typeof CHART_PAGES | keyof typeof MANAGE_PAGES
-const PAGE_IDS: PageId[] = ['duracao', 'jogos', 'colecao', 'oportunidades', 'eventos', 'jogo']
+const PAGE_IDS: PageId[] = ['duracao', 'jogos', 'colecao', 'oportunidades', 'eventos', 'jogo', 'comparar']
 
 const pageFromHash = (hash: string): PageId => {
   const h = hash.slice(1).split('?')[0] as PageId
@@ -48,6 +50,7 @@ export default function App() {
     const id = Number(new URLSearchParams(hash.split('?')[1]).get('id'))
     return games?.find(item => item.id === id)
   }, [games, page, hash])
+  const compareId = page === 'comparar' ? Number(new URLSearchParams(hash.split('?')[1]).get('id')) || null : null
 
   useEffect(() => {
     loadGames().then(setGames, (e: Error) => setError(e.message))
@@ -86,7 +89,7 @@ export default function App() {
       <div className="body">
         <nav className="sidebar">
           <NavGroup label="Planear evento" ids={['duracao', 'jogos']} page={page} />
-          <NavGroup label="Ludoteca" ids={['colecao', 'eventos']} page={page === 'oportunidades' ? 'colecao' : page} />
+          <NavGroup label="Ludoteca" ids={['colecao', 'eventos', 'comparar']} page={page === 'oportunidades' ? 'colecao' : page} />
           <div className="sidebar-foot">
             <div className="nav-label">Capacidade da ludoteca</div>
             <div className="capacity-big">
@@ -105,16 +108,24 @@ export default function App() {
             <div className="crumb">{chart ? 'Planear evento' : 'Ludoteca'}</div>
           </div>
 
-          {(page === 'colecao' || page === 'oportunidades') && <nav className="toolbar" aria-label="Coleção">
-            <a className="btn" href="#colecao" aria-current={page === 'colecao' ? 'page' : undefined}>Catálogo e coleção</a>
-            <a className="btn" href="#oportunidades" aria-current={page === 'oportunidades' ? 'page' : undefined}>Oportunidades de stock</a>
-          </nav>}
+          {(page === 'colecao' || page === 'oportunidades') && (
+            <nav className="segmented subnav" aria-label="Coleção">
+              <a href="#colecao" className={page === 'colecao' ? 'on' : ''} aria-current={page === 'colecao' ? 'page' : undefined}>
+                Catálogo e coleção
+              </a>
+              <a href="#oportunidades" className={page === 'oportunidades' ? 'on' : ''} aria-current={page === 'oportunidades' ? 'page' : undefined}>
+                Oportunidades de stock
+              </a>
+            </nav>
+          )}
           {error ? (
             <div className="panel status error">Erro a carregar dados: {error}</div>
           ) : !games || !lib.ready ? (
             <div className="panel status">A carregar jogos…</div>
           ) : page === 'jogo' ? (
             game ? <GamePage key={game.id} game={game} games={games} lib={lib}/> : <div className="panel status">Jogo não encontrado. <a href="#colecao">Abrir catálogo</a></div>
+          ) : page === 'comparar' ? (
+            <ComparePage games={games} lib={lib} refId={compareId} />
           ) : page === 'oportunidades' ? (
             <StockOpportunities games={games} lib={lib} requirement={requirement}/>
           ) : page === 'colecao' ? (
