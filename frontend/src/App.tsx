@@ -1,47 +1,33 @@
-import { useDeferredValue, useEffect, useMemo, useState } from 'react'
-import { FilterBar } from './components/FilterBar'
-import { ALL_EVENT, CAPACITY, DEFAULT_FILTERS, filterGames, loadGames, type Game } from './data'
+import { useEffect, useMemo, useState } from 'react'
+import { CAPACITY, loadGames, type Game } from './data'
 import { useLibrary } from './library'
 import { CollectionPage } from './screens/CollectionPage'
 import { ComparePage } from './screens/ComparePage'
-import { ComplexityView } from './screens/ComplexityView'
-import { DurationView } from './screens/DurationView'
 import { GamePage } from './screens/GamePage'
 import { EventsPage } from './screens/EventsPage'
-import { PlayersHeatmap } from './screens/PlayersHeatmap'
 import { StockOpportunities } from './screens/StockOpportunities'
 import { readRequirement } from './stock'
 import './App.css'
 
-// chart pages show one or more views, stacked, over the filtered collection
-const CHART_PAGES = {
-  duracao: { label: 'Duração dos jogos', question: 'Que formato de noite faz sentido?', views: [DurationView] },
-  jogos: {
-    label: 'Escolher jogos',
-    question: 'Que jogos são leves, bem avaliados e para quantos jogadores?',
-    views: [ComplexityView, PlayersHeatmap],
-  },
-}
-const MANAGE_PAGES = {
+const PAGES = {
+  eventos: { label: 'Eventos', question: '' }, // the event header already says it; saves a line
   oportunidades: { label: 'Oportunidades de stock', question: 'Que títulos considerar para a coleção?' },
   jogo: { label: 'Ficha do jogo', question: '' },
   colecao: { label: 'Coleção', question: 'Que jogos tenho na prateleira?' },
-  eventos: { label: 'Eventos', question: 'Que jogos da coleção vão para cada noite?' },
   comparar: { label: 'Comparar jogos', question: 'Como se compara um jogo com os mais parecidos?' },
 }
-type PageId = keyof typeof CHART_PAGES | keyof typeof MANAGE_PAGES
-const PAGE_IDS: PageId[] = ['duracao', 'jogos', 'colecao', 'oportunidades', 'eventos', 'jogo', 'comparar']
+type PageId = keyof typeof PAGES
+const PAGE_IDS = Object.keys(PAGES) as PageId[]
 
 const pageFromHash = (hash: string): PageId => {
   const h = hash.slice(1).split('?')[0] as PageId
-  return PAGE_IDS.includes(h) ? h : 'duracao'
+  return PAGE_IDS.includes(h) ? h : 'eventos' // also catches the old #duracao / #jogos links
 }
 
 export default function App() {
   const [hash, setHash] = useState(location.hash)
   const page = pageFromHash(hash)
   const requirement = useMemo(() => readRequirement(hash), [hash])
-  const [filters, setFilters] = useState(DEFAULT_FILTERS)
   const [games, setGames] = useState<Game[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const lib = useLibrary(games)
@@ -59,17 +45,7 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
 
-  // sliders update on every drag step: charts render from a deferred copy so the thumb stays responsive
-  const shown = useDeferredValue(filters)
-  // a deleted event falls back to the whole collection
-  const event = lib.events.find((e) => e.id === shown.event) ?? null
-  const activeFilters = event || shown.event === ALL_EVENT ? filters : { ...filters, event: ALL_EVENT }
-  // charts only ever see the collection (≤ 250 games), never the full 13k dataset
-  const pool = useMemo(() => filterGames(lib.owned, shown, event), [lib.owned, shown, event])
-  const scope = event ? ` de ${event.name}` : ' da coleção'
-
-  const chart = page in CHART_PAGES ? CHART_PAGES[page as keyof typeof CHART_PAGES] : null
-  const { label, question } = chart ?? MANAGE_PAGES[page as keyof typeof MANAGE_PAGES]
+  const { label, question } = PAGES[page]
 
   return (
     <div className="app">
@@ -82,8 +58,8 @@ export default function App() {
 
       <div className="body">
         <nav className="sidebar">
-          <NavGroup label="Planear evento" ids={['duracao', 'jogos']} page={page} />
-          <NavGroup label="Ludoteca" ids={['colecao', 'eventos', 'comparar']} page={page === 'oportunidades' ? 'colecao' : page} />
+          <NavGroup label="Planear" ids={['eventos']} page={page} />
+          <NavGroup label="Ludoteca" ids={['colecao', 'comparar']} page={page === 'oportunidades' ? 'colecao' : page} />
           <div className="sidebar-foot">
             <div className="nav-label">Capacidade da ludoteca</div>
             <div className="capacity-big">
@@ -94,13 +70,14 @@ export default function App() {
         </nav>
 
         <main className="main">
-          <div className="page-head">
+          {/* Eventos puts its title in the event switcher row to save vertical space */}
+          {page !== 'eventos' && <div className="page-head">
             <div>
               <h1>{game?.n ?? label}</h1>
               {game ? <p className="sub">{[game.y, lib.ownedIds.has(game.id) ? 'Na coleção' : 'Fora da coleção'].filter(Boolean).join(' · ')}</p> : question && <p className="sub">{question}</p>}
             </div>
-            <div className="crumb">{chart ? 'Planear evento' : 'Ludoteca'}</div>
-          </div>
+            <div className="crumb">Ludoteca</div>
+          </div>}
 
           {(page === 'colecao' || page === 'oportunidades') && (
             <nav className="segmented subnav" aria-label="Coleção">
@@ -124,31 +101,8 @@ export default function App() {
             <StockOpportunities games={games} lib={lib} requirement={requirement}/>
           ) : page === 'colecao' ? (
             <CollectionPage games={games} lib={lib} />
-          ) : page === 'eventos' ? (
-            <EventsPage
-              lib={lib}
-              onShow={(id) => {
-                setFilters((f) => ({ ...f, event: id }))
-                location.hash = '#jogos'
-              }}
-            />
           ) : (
-            <>
-              <FilterBar filters={activeFilters} events={lib.events} nOwned={lib.owned.length} onChange={setFilters} />
-              {pool.length === 0 ? (
-                <div className="panel status">
-                  {event && event.gameIds.length === 0 ? (
-                    <>
-                      O evento “{event.name}” ainda não tem jogos. <a href="#eventos">Escolher jogos da coleção →</a>
-                    </>
-                  ) : (
-                    'Nenhum jogo corresponde a estes filtros. Experimente “Limpar”.'
-                  )}
-                </div>
-              ) : (
-                chart!.views.map((View, i) => <View key={`${page}-${i}`} games={pool} filters={shown} scope={scope} />)
-              )}
-            </>
+            <EventsPage lib={lib} />
           )}
         </main>
       </div>
@@ -157,13 +111,12 @@ export default function App() {
 }
 
 function NavGroup({ label, ids, page }: { label: string; ids: PageId[]; page: PageId }) {
-  const labelOf = (id: PageId) => (id in CHART_PAGES ? CHART_PAGES[id as keyof typeof CHART_PAGES] : MANAGE_PAGES[id as keyof typeof MANAGE_PAGES]).label
   return (
     <div className="nav-group">
       <div className="nav-label">{label}</div>
       {ids.map((id) => (
         <a key={id} href={`#${id}`} className={`nav-item${page === id ? ' active' : ''}`}>
-          {labelOf(id)}
+          {PAGES[id].label}
         </a>
       ))}
     </div>

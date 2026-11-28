@@ -39,9 +39,6 @@ export interface LudoEvent {
   program?: EventProgram
 }
 
-/** Filter value for "no event": every game in the collection. */
-export const ALL_EVENT = 'all'
-
 /** Slider domains. Players: 8 stands for "8+". Votes use discrete, roughly log-spaced stops. */
 export const PLAYERS_RANGE = { min: 1, max: 8 }
 export const VOTE_STOPS = [30, 50, 100, 250, 500, 1000, 2500, 5000, 10000]
@@ -51,7 +48,6 @@ export const COMPLEXITY_RANGE = { min: 1, max: 5, step: 0.1 }
 export const RATING_RANGE = { min: 5, max: 8.5, step: 0.1 }
 
 export const DEFAULT_FILTERS = {
-  event: ALL_EVENT,
   minPlayers: 4,
   maxPlayers: 8,
   votes: 30,
@@ -103,14 +99,12 @@ export async function loadGames(): Promise<Game[]> {
 }
 
 /** Event (or the whole collection), players and votes narrow the pool of games. */
-export function filterGames(owned: Game[], f: Filters, event: LudoEvent | null): Game[] {
-  const inEvent = event ? new Set(event.gameIds) : null
+export function filterGames(owned: Game[], f: Filters): Game[] {
   const any = anyPlayers(f)
   const max = f.maxPlayers >= PLAYERS_RANGE.max ? Infinity : f.maxPlayers // 8 = 8+
   return owned.filter(
     (g) =>
       g.v >= f.votes &&
-      (!inEvent || inEvent.has(g.id)) &&
       // the game's player range must overlap the requested range
       (any || (g.p0 != null && g.p1 != null && g.p0 <= max && g.p1 >= f.minPlayers)),
   )
@@ -126,5 +120,10 @@ export const fmtNum = (x: number, d = 1) =>
   x.toLocaleString('pt-PT', { minimumFractionDigits: d, maximumFractionDigits: d })
 export const fmtInt = (x: number) => x.toLocaleString('pt-PT')
 export const fmtPlayers = (g: Game) => (g.p0 === g.p1 ? `${g.p0}` : `${g.p0}–${g.p1}`)
+/** Duration classes of the histogram: 0–30 … 150–180, > 180 min. Shared with the selection panel. */
+export const BIN = 30
+export const N_BINS = 7
+export const durationBin = (g: Game) => Math.min(N_BINS - 1, Math.ceil(g.t! / BIN) - 1)
+export const binLabel = (i: number) => (i === N_BINS - 1 ? `> ${i * BIN}` : `${i * BIN}–${(i + 1) * BIN}`)
 export const gameUrl = (g: Game) => `#jogo?id=${g.id}`
 export const bggUrl = (g: Game) => `https://boardgamegeek.com/boardgame/${g.id}`

@@ -19,6 +19,10 @@ themed nights. He isn't an analyst. He decides fast, at the counter or while pla
 (name, date, description) and can only contain collection games. BGG themes are just a filter that *suggests*
 games; they never define a list.
 
+> **Implemented (2026-11-28):** planning lives on one **Eventos** page (Preparar: charts that add/remove games;
+> Programa: tables). The separate *Duração dos jogos* and *Escolher jogos* pages were removed. See
+> `docs/superpowers/specs/2026-11-28-events-page-design.md`.
+
 ## Interface conventions (why it looks like this)
 
 - Standard app layout: top navigation, filters on the left, results in a sortable, paginated table, and actions

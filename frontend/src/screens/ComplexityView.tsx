@@ -1,38 +1,40 @@
 import * as d3 from 'd3'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { esc, hideTip, one, showTip, transition, useWidth } from '../chart'
-import { gameUrl, fitsNight, hasMinRating, fmtInt, fmtNum, fmtPlayers, type Filters, type Game } from '../data'
+import { fitsNight, hasMinRating, fmtInt, fmtNum, fmtPlayers, type Filters, type Game } from '../data'
 
 type Domain = { x: [number, number]; y: [number, number] }
 type Pt = { g: Game; fit: boolean; w: number; r: number }
 
-const HEIGHT = 440
+const HEIGHT = 170
 const M = { top: 28, right: 20, bottom: 46, left: 44 }
 const SIZE = 8 // marker side (px)
-const N_LABEL_FIT = 8
-const N_LABEL_REST = 4
+const N_LABEL_FIT = 4
+const N_LABEL_REST = 2
 
-export function ComplexityView({ games, filters, scope, selectedIds }: { games: Game[]; filters: Filters; scope: string; selectedIds?: Set<number> }) {
+export function ComplexityView({ games, filters, eventIds, pickedIds, onPick }: {
+  games: Game[]
+  filters: Filters
+  eventIds: Set<number>
+  pickedIds: Set<number>
+  onPick: (g: Game) => void
+}) {
   const [wrapRef, width] = useWidth<HTMLDivElement>()
   const svgRef = useRef<SVGSVGElement>(null)
   const tipRef = useRef<HTMLDivElement>(null)
   // zoom is remembered per filtered pool: a filter change resets it
   const [zoomState, setZoomState] = useState<{ pool: Game[]; d: Domain } | null>(null)
   const zoom = zoomState?.pool === games ? zoomState.d : null
-  const [pinnedState, setPinned] = useState<Game | null>(null)
 
   const pts: Pt[] = useMemo(
     () =>
       games
         .filter((g) => g.w && g.r)
-        .map((g) => ({ g, fit: selectedIds?.has(g.id) ?? fitsNight(g, filters), w: g.w!, r: g.r! }))
+        .map((g) => ({ g, fit: fitsNight(g, filters), w: g.w!, r: g.r! }))
         // draw grey first so the orange games sit on top
         .sort((a, b) => Number(a.fit) - Number(b.fit) || a.r - b.r),
-    [games, filters, selectedIds],
+    [games, filters],
   )
-  const nFit = pts.filter((p) => p.fit).length
-  const corr = pts.length < 3 ? null : pearson(pts)
-  const pinned = pts.find((p) => p.g.id === pinnedState?.id)?.g ?? null
 
   useEffect(() => {
     if (!width) return
@@ -76,13 +78,13 @@ export function ComplexityView({ games, filters, scope, selectedIds }: { games: 
       .attr('x', w / 2)
       .attr('y', h + 40)
       .attr('text-anchor', 'middle')
-      .text('Complexidade: 1 leve → 5 pesado')
-    one(root, 'text', 'axis-title y-title').attr('x', -M.left).attr('y', -14).text('Nota ↑')
+      .text('complexidade (1 leve – 5 pesado)')
+    one(root, 'text', 'axis-title y-title').attr('x', -M.left).attr('y', -14).text('nota BGG')
 
     // complexity limit
     const lim = one(root, 'g', 'ref ref-limit ref-complexity')
     one(lim, 'line', 'ref-line').attr('y1', -10).attr('y2', h)
-    one(lim, 'text', 'ref-text').attr('x', 5).attr('y', -14).text(`limite da noite: ${fmtNum(filters.maxComplexity)}`)
+    one(lim, 'text', 'ref-text').attr('x', 5).attr('y', -14).text(`limite: ${fmtNum(filters.maxComplexity)}`)
     const m = filters.maxComplexity
     lim
       .transition(t)
@@ -92,7 +94,7 @@ export function ComplexityView({ games, filters, scope, selectedIds }: { games: 
     // rating limit (horizontal), only when a minimum is set
     const rl = one(root, 'g', 'ref ref-limit ref-rating')
     one(rl, 'line', 'ref-line').attr('x1', 0).attr('x2', w)
-    one(rl, 'text', 'ref-text').attr('x', w).attr('y', -5).attr('text-anchor', 'end').text(`nota mínima: ${fmtNum(filters.minRating)}`)
+    one(rl, 'text', 'ref-text').attr('x', w).attr('y', -5).attr('text-anchor', 'end').text(`mín.: ${fmtNum(filters.minRating)}`)
     const rm = filters.minRating
     rl.transition(t)
       .attr('transform', `translate(0,${y(rm)})`)
@@ -121,20 +123,20 @@ export function ComplexityView({ games, filters, scope, selectedIds }: { games: 
         (exit) => exit.transition(t).style('opacity', 0).remove(),
       )
       .classed('fit', (p) => p.fit)
-      .classed('pinned', (p) => p.g.id === pinned?.id)
+      .classed('in-event', (p) => eventIds.has(p.g.id))
+      .classed('pinned', (p) => pickedIds.has(p.g.id))
       .order()
       .transition(t)
       .attr('x', px)
       .attr('y', py)
 
-    // direct labels for the best-rated games (+ the pinned one), placed to avoid overlaps
+    // direct labels for the picked games first, then the best-rated ones, placed to avoid overlaps
     const byRating = [...visible].sort((a, b) => b.r - a.r)
     const candidates = [
       ...byRating.filter((p) => p.fit).slice(0, N_LABEL_FIT),
       ...byRating.filter((p) => !p.fit).slice(0, N_LABEL_REST),
     ]
-    const pp = visible.find((p) => p.g.id === pinned?.id)
-    if (pp && !candidates.includes(pp)) candidates.unshift(pp)
+    candidates.unshift(...visible.filter((p) => pickedIds.has(p.g.id) && !candidates.includes(p)))
     const labels = placeLabels(
       candidates.map((p) => ({ id: p.g.id, text: p.g.n, fit: p.fit, cx: x(p.w), cy: y(p.r) })),
       visible.map((p) => [x(p.w), y(p.r)]),
@@ -178,7 +180,7 @@ export function ComplexityView({ games, filters, scope, selectedIds }: { games: 
         const s = ev.selection as [[number, number], [number, number]] | null
         if (!s) {
           const p = nearest(ev.sourceEvent)
-          setPinned((cur) => (p && cur?.id !== p.g.id ? p.g : null))
+          if (p) onPick(p.g)
           return
         }
         brushG.call(brush.move, null)
@@ -212,22 +214,18 @@ export function ComplexityView({ games, filters, scope, selectedIds }: { games: 
             row('Duração', `<b>${g.t ? `${g.t} min` : '—'}</b>`) +
             row('Jogadores', `<b>${fmtPlayers(g)}</b>`) +
             row('Votos', `<b>${fmtInt(g.v)}</b>`) +
-            row('Cabe na noite', `<b class="${p.fit ? 'accent' : ''}">${p.fit ? 'sim' : 'não'}</b>`),
+            row('Cabe no evento', `<b class="${p.fit ? 'accent' : ''}">${p.fit ? 'sim' : 'não'}</b>`),
         )
       })
       .on('mouseleave.tip', hide)
       .on('dblclick', () => setZoomState(null))
-  }, [width, pts, zoom, filters, pinned, wrapRef, games])
-
+  }, [width, pts, zoom, filters, pickedIds, onPick, wrapRef, games, eventIds])
 
   return (
     <section className="panel chart-panel">
       <div className="panel-head">
         <div>
-          <h2>
-            Complexidade × nota · {fmtInt(pts.length)} jogos
-            {scope}
-          </h2>
+          <h2>Complexidade × nota</h2>
         </div>
         {zoom && (
           <button className="btn btn-small" onClick={() => setZoomState(null)}>
@@ -241,49 +239,20 @@ export function ComplexityView({ games, filters, scope, selectedIds }: { games: 
       </div>
       <div className="legend">
         <span>
-          <i className="sw sw-fit" /> cabe na noite ({fmtInt(nFit)})
+          <i className="sw sw-fit" /> cabe no evento
         </span>
         <span>
           <i className="sw sw-light" /> não cabe
         </span>
         <span>
-          <i className="sw-line sw-line-accent" /> limites de complexidade e nota
+          <i className="sw-line sw-line-accent" /> limite
         </span>
-        {corr != null && <span>Pearson r = {fmtNum(corr, 2)}</span>}
+        <span>
+          <i className="sw sw-in-event" /> no evento
+        </span>
       </div>
-
-      {pinned && (
-        <div className="pinned-card">
-          <div>
-            <div className="panel-kicker">{(selectedIds?.has(pinned.id) ?? fitsNight(pinned, filters)) ? 'Cabe na noite' : 'Não cabe na noite'}</div>
-            <h3>
-              <a href={gameUrl(pinned)}>
-                {pinned.n}
-              </a>{' '}
-              {pinned.y && <span className="muted">({pinned.y})</span>}
-            </h3>
-            <p className="sub">
-              {pinned.t} min · complexidade {fmtNum(pinned.w!, 2)} · nota {fmtNum(pinned.r!, 2)} · {fmtPlayers(pinned)}{' '}
-              jogadores · {fmtInt(pinned.v)} votos
-            </p>
-            <p className="note">{pinned.c.join(' · ')}</p>
-          </div>
-          <button className="btn btn-small" onClick={() => setPinned(null)}>
-            Fechar
-          </button>
-        </div>
-      )}
     </section>
   )
-}
-
-function pearson(pts: Pt[]): number | null {
-  const mx = d3.mean(pts, (p) => p.w)!
-  const my = d3.mean(pts, (p) => p.r)!
-  const sxy = d3.sum(pts, (p) => (p.w - mx) * (p.r - my))
-  const sxx = d3.sum(pts, (p) => (p.w - mx) ** 2)
-  const syy = d3.sum(pts, (p) => (p.r - my) ** 2)
-  return sxx && syy ? sxy / Math.sqrt(sxx * syy) : null
 }
 
 type Box = { x0: number; y0: number; x1: number; y1: number }

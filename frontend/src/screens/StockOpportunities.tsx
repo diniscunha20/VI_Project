@@ -26,7 +26,7 @@ export function StockOpportunities({ games, lib, requirement }: {
   const [sort, setSort] = useState<StockSort>('wishlist')
   const categories = useMemo(() => {
     const groups = new Map<string, Game[]>()
-    for (const game of filterGames(games, shown, null)) {
+    for (const game of filterGames(games, shown)) {
       if (shown.maxDuration < STOCK_FILTERS.maxDuration && (!game.t || game.t > shown.maxDuration)) continue
       if (shown.maxComplexity < STOCK_FILTERS.maxComplexity && (!game.w || game.w > shown.maxComplexity)) continue
       if (hasMinRating(shown) && (game.r ?? 0) < shown.minRating) continue
@@ -47,7 +47,7 @@ export function StockOpportunities({ games, lib, requirement }: {
   const max = rows.reduce((m, game) => Math.max(m, game.owners ?? 0, game.wishlist ?? 0), 1)
   const page = usePagination(rows, 12, JSON.stringify([group?.[0], requirement, sort, shown]))
   return <>
-    <FilterBar filters={filters} onChange={setFilters}/>
+    <FilterBar catalogue filters={filters} onChange={setFilters}/>
     <section className="panel">
       <h2>Resumo por categoria</h2>
       {requirement && <p className="stock-filter">{requirement.players} jogadores · até {requirement.limit} min

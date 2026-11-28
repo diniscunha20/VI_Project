@@ -1,9 +1,7 @@
 import * as d3 from 'd3'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { esc, hideTip, one, showTip, transition, useWidth } from '../chart'
-import { Pagination } from '../components/Pagination'
-import { usePagination } from '../components/usePagination'
-import { gameUrl, fitsNight, fmtInt, fmtNum, fmtPlayers, type Filters, type Game } from '../data'
+import { BIN, binLabel, durationBin, fitsNight, fmtInt, fmtNum, N_BINS, type Filters, type Game } from '../data'
 
 interface Bin {
   i: number
@@ -12,31 +10,31 @@ interface Bin {
   fit: number
 }
 
-const BIN = 30
-const N_BINS = 7 // 0–30 … 150–180, > 180
-const HEIGHT = 340
+const HEIGHT = 170
 const M = { top: 34, right: 16, bottom: 46, left: 44 }
 const GAP = 2 // between the orange and grey segments
-const PAGE = 15
 
-export function DurationView({ games, filters, scope }: { games: Game[]; filters: Filters; scope: string }) {
+export function DurationView({ games, filters, selected, onSelect }: {
+  games: Game[]
+  filters: Filters
+  selected: number | null
+  onSelect: (bin: number | null) => void
+}) {
   const [wrapRef, width] = useWidth<HTMLDivElement>()
   const svgRef = useRef<SVGSVGElement>(null)
   const tipRef = useRef<HTMLDivElement>(null)
-  const [selected, setSelected] = useState<number | null>(null)
 
   const withTime = useMemo(() => games.filter((g) => g.t && g.t > 0), [games])
-  const median = d3.median(withTime, (g) => g.t!) ?? 0
 
   const bins: Bin[] = useMemo(
     () =>
       d3.range(N_BINS).map((i) => {
         const inBin = withTime
-          .filter((g) => Math.min(N_BINS - 1, Math.ceil(g.t! / BIN) - 1) === i)
+          .filter((g) => durationBin(g) === i)
           .sort((a, b) => (b.r ?? 0) - (a.r ?? 0))
         return {
           i,
-          label: i === N_BINS - 1 ? `> ${i * BIN}` : `${i * BIN}–${(i + 1) * BIN}`,
+          label: binLabel(i),
           games: inBin,
           fit: inBin.filter((g) => fitsNight(g, filters)).length,
         }
@@ -78,7 +76,7 @@ export function DurationView({ games, filters, scope }: { games: Game[]; filters
       .attr('x', w / 2)
       .attr('y', h + 40)
       .attr('text-anchor', 'middle')
-      .text('Duração em minutos →')
+      .text('minutos')
 
     // bars: orange segment (fits the night) stacked under the grey remainder
     const bars = root
@@ -117,8 +115,7 @@ export function DurationView({ games, filters, scope }: { games: Game[]; filters
 
     // reference lines
     const refs = [
-      { id: 'median', m: median, label: `mediana ${Math.round(median)} min`, ty: -4 },
-      { id: 'limit', m: filters.maxDuration, label: `limite da noite: ${filters.maxDuration} min`, ty: -18 },
+      { id: 'limit', m: filters.maxDuration, label: `limite: ${filters.maxDuration} min`, ty: -18 },
     ].filter((r) => r.m > 0)
     const ref = root
       .selectAll<SVGGElement, (typeof refs)[number]>('g.ref')
@@ -145,7 +142,7 @@ export function DurationView({ games, filters, scope }: { games: Game[]; filters
           ev,
           `<div class="tip-title">${b.label} min</div>
           <div class="tip-row"><span>Jogos</span><b>${fmtInt(b.games.length)}</b></div>
-          <div class="tip-row"><span><i class="sw sw-fit"></i>Cabem na noite</span><b>${fmtInt(b.fit)}</b></div>
+          <div class="tip-row"><span><i class="sw sw-fit"></i>Cabem no evento</span><b>${fmtInt(b.fit)}</b></div>
           ${b.games.length ? '<div class="tip-sub">Melhor nota</div>' : ''}
           ${b.games
             .slice(0, 3)
@@ -155,80 +152,28 @@ export function DurationView({ games, filters, scope }: { games: Game[]; filters
         ),
       )
       .on('mouseleave', () => hideTip(tipRef.current))
-      .on('click', (_, b) => setSelected((s) => (s === b.i ? null : b.i)))
-  }, [width, bins, median, filters.maxDuration, selected, wrapRef])
-
-  const sel = selected != null ? bins[selected] : null
-  // another bar or new filters → back to page 1
-  const paged = usePagination(sel?.games ?? [], PAGE, `${selected}|${JSON.stringify(filters)}`)
+      .on('click', (_, b) => onSelect(selected === b.i ? null : b.i))
+  }, [width, bins, filters.maxDuration, selected, onSelect, wrapRef])
 
   return (
     <section className="panel chart-panel">
-      <h2>
-        Duração · {fmtInt(withTime.length)} jogos
-        {scope}
-      </h2>
+      <h2>Duração</h2>
       <div className="chart-wrap" ref={wrapRef}>
         <svg ref={svgRef} className="chart histogram" height={HEIGHT} role="img" aria-label="Histograma das durações" />
         <div className="tooltip" ref={tipRef} />
       </div>
       <div className="legend">
         <span>
-          <i className="sw sw-fit" /> cabe na noite ({fmtInt(fitTotal)})
+          <i className="sw sw-fit" /> cabe no evento ({fmtInt(fitTotal)})
         </span>
         <span>
           <i className="sw sw-rest" /> não cabe
         </span>
         <span>
-          <i className="sw-line" /> mediana
-        </span>
-        <span>
-          <i className="sw-line sw-line-accent" /> limite da noite
+          <i className="sw-line sw-line-accent" /> limite
         </span>
       </div>
 
-      {sel && (
-        <div className="drill">
-          <div className="drill-head">
-            <h3>
-              {sel.label} min · {fmtInt(sel.games.length)} jogos
-            </h3>
-            <button className="btn btn-small" onClick={() => setSelected(null)}>
-              Fechar
-            </button>
-          </div>
-          <table className="games">
-            <thead>
-              <tr>
-                <th>Jogo</th>
-                <th>Jogadores</th>
-                <th className="num">Duração</th>
-                <th className="num">Complexidade</th>
-                <th className="num">Nota</th>
-              </tr>
-            </thead>
-            <tbody>
-              {paged.rows.map((g) => (
-                <tr key={g.id} className={fitsNight(g, filters) ? 'fits' : ''}>
-                  <td>
-                    <a href={gameUrl(g)}>
-                      {g.n}
-                    </a>
-                    {g.y ? <span className="muted"> ({g.y})</span> : null}
-                  </td>
-                  <td>{fmtPlayers(g)}</td>
-                  <td className="num">{g.t} min</td>
-                  <td className="num">{g.w ? fmtNum(g.w) : '—'}</td>
-                  <td className="num">
-                    <b>{g.r ? fmtNum(g.r) : '—'}</b>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <Pagination pager={paged.pager} />
-        </div>
-      )}
     </section>
   )
 }

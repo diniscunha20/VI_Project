@@ -1,5 +1,4 @@
 import {
-  ALL_EVENT,
   COMPLEXITY_RANGE,
   DEFAULT_FILTERS,
   DURATION_RANGE,
@@ -12,55 +11,21 @@ import {
   fmtPlayerCount,
   fmtPlayerRange,
   type Filters,
-  type LudoEvent,
 } from '../data'
 
-type Props = { filters: Filters; events?: LudoEvent[]; nOwned?: number; onChange: (f: Filters) => void }
+type Props = { filters: Filters; catalogue?: boolean; onChange: (f: Filters) => void }
 
-export function FilterBar({ filters, events, nOwned, onChange }: Props) {
+export function FilterBar({ filters, catalogue, onChange }: Props) {
   const set = (patch: Partial<Filters>) => onChange({ ...filters, ...patch })
-  const catalogue = events === undefined
   const defaults = catalogue ? STOCK_FILTERS : DEFAULT_FILTERS
   const isDefault = (Object.keys(defaults) as (keyof Filters)[]).every((k) => filters[k] === defaults[k])
   const voteIdx = Math.max(0, VOTE_STOPS.indexOf(filters.votes))
 
   return (
     <section className="panel filters">
-      <div className="filters-head">
-        <div className="panel-kicker">Filtrar jogos</div>
-        <button className="btn btn-small" disabled={isDefault} onClick={() => onChange(defaults)}>
-          Limpar
-        </button>
-      </div>
-
-      {events && <div className="filters-row">
-        {/* few, mutually exclusive options → segmented control instead of a dropdown */}
-        <div className="filter filter-event">
-          <span className="filter-label">Evento</span>
-          <div className="segmented wrap" role="radiogroup" aria-label="Evento">
-            {[{ id: ALL_EVENT, name: 'Toda a coleção', n: nOwned }, ...events.map((e) => ({ ...e, n: e.gameIds.length }))].map(
-              (e) => (
-                <button
-                  key={e.id}
-                  role="radio"
-                  aria-checked={filters.event === e.id}
-                  className={filters.event === e.id ? 'on' : ''}
-                  onClick={() => set({ event: e.id })}
-                >
-                  {e.name} <span className="count">{e.n}</span>
-                </button>
-              ),
-            )}
-          </div>
-        </div>
-        <a className="filter-link" href="#eventos">
-          Gerir eventos →
-        </a>
-      </div>}
-
       <div className="filters-row">
         <div className="filter-group">
-          <div className="filter-group-label">Escolhem os jogos</div>
+          <div className="filter-group-label">Mostrar jogos</div>
           <div className="filter-group-body">
             <RangeSlider
               label="Jogadores"
@@ -74,7 +39,7 @@ export function FilterBar({ filters, events, nOwned, onChange }: Props) {
               onChange={(lo, hi) => set({ minPlayers: lo, maxPlayers: hi })}
             />
             <Slider
-              label="Votos no BGG"
+              label="Votos BGG"
               value={`≥ ${fmtInt(filters.votes)}`}
               min={0}
               max={VOTE_STOPS.length - 1}
@@ -87,10 +52,10 @@ export function FilterBar({ filters, events, nOwned, onChange }: Props) {
         </div>
 
         <div className="filter-group night">
-          <div className="filter-group-label">{catalogue ? 'Duração, complexidade e nota' : 'Limites da noite · marcam a laranja, não escondem'}</div>
+          <div className="filter-group-label">{catalogue ? 'Duração, complexidade e nota' : 'Limites do evento · a laranja o que cabe'}</div>
           <div className="filter-group-body">
             <Slider
-              label="Duração máx."
+              label={catalogue ? "Duração máx." : "Duração"}
               value={catalogue && filters.maxDuration === STOCK_FILTERS.maxDuration ? 'qualquer' : `${filters.maxDuration} min`}
               {...DURATION_RANGE}
               max={catalogue ? STOCK_FILTERS.maxDuration : DURATION_RANGE.max}
@@ -99,7 +64,7 @@ export function FilterBar({ filters, events, nOwned, onChange }: Props) {
               onChange={(v) => set({ maxDuration: v })}
             />
             <Slider
-              label="Complexidade máx."
+              label={catalogue ? "Complexidade máx." : "Complexidade"}
               value={catalogue && filters.maxComplexity === COMPLEXITY_RANGE.max ? 'qualquer' : fmtNum(filters.maxComplexity)}
               {...COMPLEXITY_RANGE}
               v={filters.maxComplexity}
@@ -116,6 +81,9 @@ export function FilterBar({ filters, events, nOwned, onChange }: Props) {
             />
           </div>
         </div>
+        <button className="btn btn-small filters-clear" disabled={isDefault} onClick={() => onChange(defaults)}>
+          Limpar
+        </button>
       </div>
     </section>
   )

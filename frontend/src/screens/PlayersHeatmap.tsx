@@ -6,11 +6,17 @@ import { usePagination } from '../components/usePagination'
 import { anyPlayers, bestCounts, fitsNight, fmtCounts, fmtNum, fmtPlayerCount, gameUrl, PLAYER_COUNTS, pollLevel, type Filters, type Game } from '../data'
 
 const LEVEL = ['não recomendado', 'recomendado', 'melhor'] // BGG poll: Not recommended / Recommended / Best
-const PAGE = 10
-const ROW = 32
+const PAGE = 4
+const ROW = 28
 const HEAD = 30
 
-export function PlayersHeatmap({ games, filters, scope }: { games: Game[]; filters: Filters; scope: string }) {
+export function PlayersHeatmap({ games, filters, scope, pickedIds, onPick }: {
+  games: Game[]
+  filters: Filters
+  scope: string
+  pickedIds?: Set<number>
+  onPick?: (g: Game) => void
+}) {
   const [wrapRef, width] = useWidth<HTMLDivElement>()
   const svgRef = useRef<SVGSVGElement>(null)
   const tipRef = useRef<HTMLDivElement>(null)
@@ -101,6 +107,12 @@ export function PlayersHeatmap({ games, filters, scope }: { games: Game[]; filte
         return r
       })
     row.transition(t).style('opacity', 1).attr('transform', (g) => `translate(0,${y(g.id)})`)
+    // clicking a row adds the game to the selection panel (or removes it); the name still opens the game page
+    row
+      .classed('is-picked', (g) => !!pickedIds?.has(g.id))
+      .style('cursor', () => (onPick ? 'pointer' : null))
+      .on('click', (_, g) => onPick?.(g))
+    row.select('a.hm-name').on('click', (ev: MouseEvent) => ev.stopPropagation())
 
     row.select('rect.hm-row-bg').attr('width', width).attr('height', ROW)
     row.select('line.hm-row-rule').attr('x2', width).attr('y1', ROW).attr('y2', ROW)
@@ -140,19 +152,13 @@ export function PlayersHeatmap({ games, filters, scope }: { games: Game[]; filte
         ),
       )
       .on('mouseleave', () => hideTip(tipRef.current))
-  }, [width, pageRows, pickedKey, wrapRef])
+  }, [width, pageRows, pickedKey, pickedIds, onPick, wrapRef])
 
   return (
     <section className="panel chart-panel">
-      <h2>
-        Jogadores ideais · {rows.length} jogos{scope} que cabem na noite
-      </h2>
-      <p className="sub">
-        Votação da comunidade BGG por nº de jogadores.
-        {any ? ' Ordenado por nota.' : ` Ordenado pelo melhor para ${pickedCols.map(fmtPlayerCount).join(', ')} jogadores.`}
-      </p>
+      <h2>Jogadores ideais{scope}</h2>
       {rows.length === 0 ? (
-        <p className="status">Nenhum jogo cabe na noite.</p>
+        <p className="status">Nenhum jogo do evento cabe nos limites.</p>
       ) : (
         <>
           <div className="chart-wrap" ref={wrapRef}>
@@ -173,10 +179,10 @@ export function PlayersHeatmap({ games, filters, scope }: { games: Game[]; filte
           <i className="sw lv-0" /> não recomendado
         </span>
         <span>
-          <i className="sw lv-none" /> fora da caixa / sem votos
+          <i className="sw lv-none" /> sem dados
         </span>
         <span>
-          <i className="sw sw-picked" /> nº de jogadores escolhido
+          <i className="sw sw-picked" /> jogadores pedidos
         </span>
       </div>
     </section>
