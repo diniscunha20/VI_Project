@@ -76,14 +76,8 @@ export default function App() {
       <header className="topbar">
         <div className="brand">
           <span className="logo">L</span>
-          <div>
-            <div className="brand-name">Ludoteca</div>
-            <div className="brand-sub">Carlos Mendes</div>
-          </div>
+          <div className="brand-name">Ludoteca</div>
         </div>
-        <div className="topbar-title">Board game insights</div>
-        <div className="topbar-meta">Loja-café · Coimbra</div>
-        <div className="avatar">CM</div>
       </header>
 
       <div className="body">

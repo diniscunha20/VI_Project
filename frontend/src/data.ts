@@ -71,6 +71,24 @@ export const STOCK_FILTERS: Filters = {
 
 export const anyPlayers = (f: Filters) => f.minPlayers <= PLAYERS_RANGE.min && f.maxPlayers >= PLAYERS_RANGE.max
 export const fmtPlayerCount = (n: number) => (n >= PLAYERS_RANGE.max ? `${PLAYERS_RANGE.max}+` : `${n}`)
+
+/** Columns of the BGG player poll: 1…7 and 8 = "8+". */
+export const PLAYER_COUNTS = [1, 2, 3, 4, 5, 6, 7, 8]
+/** BGG poll for c players (0 não, 1 recomendado, 2 melhor); null outside the box or without votes. */
+export const pollLevel = (g: Game, c: number) =>
+  g.p0 != null && g.p1 != null && g.p0 <= c && g.p1 >= c ? ((g.b ?? g.exactPoll)?.[c - 1] ?? null) : null
+export const bestCounts = (g: Game) => PLAYER_COUNTS.filter((c) => pollLevel(g, c) === 2)
+/** [3, 4, 6] → "3–4, 6"; [] → "—". */
+export function fmtCounts(cs: number[]) {
+  if (!cs.length) return '—'
+  const runs: number[][] = []
+  for (const c of cs) {
+    const last = runs[runs.length - 1]
+    if (last && c === last[last.length - 1] + 1) last.push(c)
+    else runs.push([c])
+  }
+  return runs.map((r) => (r.length > 1 ? `${fmtPlayerCount(r[0])}–${fmtPlayerCount(r[r.length - 1])}` : fmtPlayerCount(r[0]))).join(', ')
+}
 export const fmtPlayerRange = (f: Filters) =>
   anyPlayers(f)
     ? 'qualquer nº'

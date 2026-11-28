@@ -1,34 +1,14 @@
 import * as d3 from 'd3'
 import { useEffect, useRef } from 'react'
-import { esc, hatchPattern, hideTip, one, POLL_FILL, showTip, transition, useWidth } from '../chart'
+import { clip, esc, hatchPattern, hideTip, one, POLL_FILL, showTip, transition, useWidth } from '../chart'
 import { Pagination } from '../components/Pagination'
 import { usePagination } from '../components/usePagination'
-import { anyPlayers, gameUrl, fitsNight, fmtNum, type Filters, type Game } from '../data'
+import { anyPlayers, bestCounts, fitsNight, fmtCounts, fmtNum, fmtPlayerCount, gameUrl, PLAYER_COUNTS, pollLevel, type Filters, type Game } from '../data'
 
-const COLS = [1, 2, 3, 4, 5, 6, 7, 8] // 8 = 8+
 const LEVEL = ['não recomendado', 'recomendado', 'melhor'] // BGG poll: Not recommended / Recommended / Best
 const PAGE = 10
 const ROW = 32
 const HEAD = 30
-const CHAR = 6.6 // approx. px per character at 12.5px, to shorten long names
-
-const colLabel = (c: number) => (c === 8 ? '8+' : `${c}`)
-const inBox = (g: Game, c: number) => g.p0 != null && g.p1 != null && g.p0 <= c && (c === 8 ? g.p1 >= 8 : g.p1 >= c)
-const level = (g: Game, c: number) => (inBox(g, c) ? (g.b![c - 1] ?? null) : null)
-const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, Math.max(1, n - 1))}…` : s)
-
-/** "3–4", "2, 5", "—": the counts the BGG community voted best. */
-function bestWith(g: Game): string {
-  const best = COLS.filter((c) => level(g, c) === 2)
-  if (!best.length) return '—'
-  const runs: number[][] = []
-  for (const c of best) {
-    const last = runs[runs.length - 1]
-    if (last && c === last[last.length - 1] + 1) last.push(c)
-    else runs.push([c])
-  }
-  return runs.map((r) => (r.length > 1 ? `${colLabel(r[0])}–${colLabel(r[r.length - 1])}` : colLabel(r[0]))).join(', ')
-}
 
 export function PlayersHeatmap({ games, filters, scope }: { games: Game[]; filters: Filters; scope: string }) {
   const [wrapRef, width] = useWidth<HTMLDivElement>()
@@ -37,9 +17,9 @@ export function PlayersHeatmap({ games, filters, scope }: { games: Game[]; filte
 
   const any = anyPlayers(filters)
   const picked = (c: number) => !any && c >= filters.minPlayers && c <= filters.maxPlayers
-  const pickedCols = COLS.filter(picked)
+  const pickedCols = PLAYER_COUNTS.filter(picked)
   // with a player range chosen, games that play best at those counts come first; then by rating
-  const score = (g: Game) => pickedCols.reduce((s, c) => s + (level(g, c) ?? -1), 0)
+  const score = (g: Game) => pickedCols.reduce((s, c) => s + (pollLevel(g, c) ?? -1), 0)
   const rows = games
     .filter((g) => g.b && fitsNight(g, filters))
     .sort((a, b) => score(b) - score(a) || (b.r ?? 0) - (a.r ?? 0))
@@ -60,7 +40,7 @@ export function PlayersHeatmap({ games, filters, scope }: { games: Game[]; filte
     const nameW = Math.round(width * 0.32)
     const bestW = Math.round(width * 0.13)
     const rateW = Math.round(width * 0.07)
-    const x = d3.scaleBand<number>().domain(COLS).range([nameW, width - bestW - rateW]).paddingInner(0.08)
+    const x = d3.scaleBand<number>().domain(PLAYER_COUNTS).range([nameW, width - bestW - rateW]).paddingInner(0.08)
     const y = d3
       .scaleBand<number>()
       .domain(pageRows.map((g) => g.id))
@@ -69,7 +49,7 @@ export function PlayersHeatmap({ games, filters, scope }: { games: Game[]; filte
     // chosen player counts: a soft band down each picked column
     one(svg, 'g', 'hm-bands')
       .selectAll('rect')
-      .data(COLS.filter((c) => picks.has(c)), (c) => c as number)
+      .data(PLAYER_COUNTS.filter((c) => picks.has(c)), (c) => c as number)
       .join('rect')
       .attr('class', 'hm-band')
       .attr('x', (c) => x(c)! - (x.step() - x.bandwidth()) / 2)
@@ -82,16 +62,16 @@ export function PlayersHeatmap({ games, filters, scope }: { games: Game[]; filte
     one(head, 'text', 'hm-h hm-h-game').attr('x', 0).attr('y', HEAD - 11).text('Jogo')
     head
       .selectAll<SVGTextElement, number>('text.hm-h-col')
-      .data(COLS)
+      .data(PLAYER_COUNTS)
       .join('text')
       .attr('class', (c) => `hm-h hm-h-col${picks.has(c) ? ' picked' : ''}`)
       .attr('x', (c) => x(c)! + x.bandwidth() / 2)
       .attr('y', HEAD - 11)
       .attr('text-anchor', 'middle')
-      .text(colLabel)
+      .text(fmtPlayerCount)
     head
       .selectAll<SVGLineElement, number>('line.hm-h-mark')
-      .data(COLS.filter((c) => picks.has(c)))
+      .data(PLAYER_COUNTS.filter((c) => picks.has(c)))
       .join('line')
       .attr('class', 'hm-h-mark')
       .attr('x1', (c) => x(c)!)
@@ -129,8 +109,8 @@ export function PlayersHeatmap({ games, filters, scope }: { games: Game[]; filte
       .attr('href', (g) => gameUrl(g))
       .select('text')
       .attr('y', ROW / 2 + 4)
-      .text((g) => clip(g.n, Math.floor((nameW - 12) / CHAR)))
-    row.select('text.hm-best').attr('x', width - bestW - rateW + 16).attr('y', ROW / 2 + 4).text(bestWith)
+      .text((g) => clip(g.n, nameW - 12))
+    row.select('text.hm-best').attr('x', width - bestW - rateW + 16).attr('y', ROW / 2 + 4).text((g) => fmtCounts(bestCounts(g)))
     row
       .select('text.hm-rate')
       .attr('x', width)
@@ -140,7 +120,7 @@ export function PlayersHeatmap({ games, filters, scope }: { games: Game[]; filte
     row
       .select('g.hm-cells')
       .selectAll<SVGRectElement, { g: Game; c: number; v: number | null }>('rect')
-      .data((g) => COLS.map((c) => ({ g, c, v: level(g, c) })), (d) => d.c)
+      .data((g) => PLAYER_COUNTS.map((c) => ({ g, c, v: pollLevel(g, c) })), (d) => d.c)
       .join('rect')
       .attr('x', (d) => x(d.c)!)
       .attr('y', 5)
@@ -154,7 +134,7 @@ export function PlayersHeatmap({ games, filters, scope }: { games: Game[]; filte
           tipRef.current!,
           wrapRef.current!,
           ev,
-          `<div class="tip-title">${esc(d.g.n)}</div><div class="tip-row"><span>${colLabel(d.c)} jogadores</span><b>${
+          `<div class="tip-title">${esc(d.g.n)}</div><div class="tip-row"><span>${fmtPlayerCount(d.c)} jogadores</span><b>${
             d.v == null ? 'fora da caixa / sem votos' : LEVEL[d.v]
           }</b></div>`,
         ),
@@ -169,7 +149,7 @@ export function PlayersHeatmap({ games, filters, scope }: { games: Game[]; filte
       </h2>
       <p className="sub">
         Votação da comunidade BGG por nº de jogadores.
-        {any ? ' Ordenado por nota.' : ` Ordenado pelo melhor para ${pickedCols.map(colLabel).join(', ')} jogadores.`}
+        {any ? ' Ordenado por nota.' : ` Ordenado pelo melhor para ${pickedCols.map(fmtPlayerCount).join(', ')} jogadores.`}
       </p>
       {rows.length === 0 ? (
         <p className="status">Nenhum jogo cabe na noite.</p>

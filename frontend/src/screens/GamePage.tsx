@@ -1,7 +1,7 @@
 import * as d3 from 'd3'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { esc, hatchPattern, hideTip, one, POLL_FILL, showTip, transition, useWidth } from '../chart'
-import { CAPACITY, bggUrl, fmtInt, fmtNum, fmtPlayers, gameUrl, type Game } from '../data'
+import { CAPACITY, bestCounts, bggUrl, fmtCounts, fmtInt, fmtNum, fmtPlayerCount, fmtPlayers, gameUrl, PLAYER_COUNTS, pollLevel, type Game } from '../data'
 import type { LibraryApi } from '../library'
 import { compareUrl, similarGames } from '../similar'
 
@@ -13,8 +13,6 @@ const LANGUAGE: Record<string, string> = {
   Unplayable: 'Depende do idioma',
 }
 const POLL_LABEL = ['não recomendado', 'recomendado', 'melhor']
-const COLS = [1, 2, 3, 4, 5, 6, 7, 8] // 8 = 8+
-const colLabel = (c: number) => (c === 8 ? '8+' : `${c}`)
 
 function Cover({ game }: { game: Game }) {
   const [cover, setCover] = useState(game.thumbnail)
@@ -134,26 +132,22 @@ function PlayerCells({ game }: { game: Game }) {
   const svgRef = useRef<SVGSVGElement>(null)
   const tipRef = useRef<HTMLDivElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
-  const poll = game.b ?? game.exactPoll?.slice(0, 8) ?? null
-  const inBox = (c: number) => game.p0 != null && game.p1 != null && game.p0 <= c && (c === 8 ? game.p1 >= 8 : game.p1 >= c)
-  const level = (c: number) => (inBox(c) ? (poll?.[c - 1] ?? null) : null)
-  const best = COLS.filter((c) => level(c) === 2)
+  const hasPoll = !!(game.b ?? game.exactPoll)
 
   useEffect(() => {
-    if (!svgRef.current || !poll) return
+    if (!svgRef.current || !hasPoll) return
     const W = 30
     const GAP = 3
     const H = 26
-    const lvl = (c: number) =>
-      game.p0 != null && game.p1 != null && game.p0 <= c && (c === 8 ? game.p1 >= 8 : game.p1 >= c) ? (poll[c - 1] ?? null) : null
+    const lvl = (c: number) => pollLevel(game, c)
     const svg = d3
       .select(svgRef.current)
-      .attr('width', COLS.length * (W + GAP) - GAP)
+      .attr('width', PLAYER_COUNTS.length * (W + GAP) - GAP)
       .attr('height', H)
     const hatch = hatchPattern(svg, 'players')
     const cell = svg
       .selectAll<SVGGElement, number>('g.pc')
-      .data(COLS)
+      .data(PLAYER_COUNTS)
       .join((enter) => {
         const g = enter.append('g').attr('class', 'pc')
         g.append('rect').attr('width', W).attr('height', H).attr('rx', 3)
@@ -174,20 +168,20 @@ function PlayerCells({ game }: { game: Game }) {
     cell
       .select('text')
       .attr('class', (c) => `lv-text-${lvl(c) ?? 'none'}`)
-      .text(colLabel)
+      .text(fmtPlayerCount)
     cell
       .on('mousemove', (ev: MouseEvent, c) => {
         const v = lvl(c)
-        showTip(tipRef.current!, wrapRef.current!, ev, `<div class="tip-row"><span>${colLabel(c)} jogadores</span><b>${v == null ? 'fora da caixa' : POLL_LABEL[v]}</b></div>`)
+        showTip(tipRef.current!, wrapRef.current!, ev, `<div class="tip-row"><span>${fmtPlayerCount(c)} jogadores</span><b>${v == null ? 'fora da caixa' : POLL_LABEL[v]}</b></div>`)
       })
       .on('mouseleave', () => hideTip(tipRef.current))
-  }, [game, poll])
+  }, [game, hasPoll])
 
-  if (!poll) return null
+  if (!hasPoll) return null
   return (
     <div className="hero-players">
       <div className="hero-players-label">
-        Melhor com <b>{best.length ? best.map(colLabel).join(', ') : '—'}</b>
+        Melhor com <b>{fmtCounts(bestCounts(game))}</b>
         <span className="muted"> jogadores</span>
       </div>
       <div className="chart-wrap player-cells-wrap" ref={wrapRef}>

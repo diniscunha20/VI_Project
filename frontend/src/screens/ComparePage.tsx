@@ -1,25 +1,12 @@
 import * as d3 from 'd3'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { one, transition, useWidth } from '../chart'
-import { fmtNum, gameUrl, type Game } from '../data'
+import { bestCounts, fmtCounts, fmtNum, gameUrl, PLAYER_COUNTS, type Game } from '../data'
 import type { LibraryApi } from '../library'
 import { compareUrl, similarGames } from '../similar'
 
 const MAX_OTHERS = 3 // 4 cards side by side
-const PLAYERS = [1, 2, 3, 4, 5, 6, 7, 8] // 8 = 8+
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-
-/** Player counts the BGG community voted "best", within the box. */
-function bestCounts(g: Game): number[] {
-  const inBox = (c: number) => g.p0 != null && g.p1 != null && g.p0 <= c && (c === 8 ? g.p1 >= 8 : g.p1 >= c)
-  return PLAYERS.filter((c) => inBox(c) && g.b?.[c - 1] === 2)
-}
-const fmtCounts = (cs: number[]) => {
-  if (!cs.length) return '—'
-  const label = (c: number) => (c === 8 ? '8+' : `${c}`)
-  const contiguous = cs.every((c, i) => i === 0 || c === cs[i - 1] + 1)
-  return contiguous && cs.length > 1 ? `${label(cs[0])}–${label(cs[cs.length - 1])}` : cs.map(label).join(', ')
-}
 
 type Scale = { key: 't' | 'w' | 'minAge' | 'r'; label: string; max: number; fmt: (v: number) => string }
 
@@ -184,7 +171,7 @@ function CardChart({ game, refGame, isRef, scales }: { game: Game; refGame: Game
 
     // ideal player counts: markers on a 1–8+ track (band per count)
     const p = one(svg, 'g', 'cmp-players').attr('transform', `translate(0,${scales.length * METRIC_H + 8})`)
-    const px = d3.scaleBand<number>().domain(PLAYERS).range([0, width])
+    const px = d3.scaleBand<number>().domain(PLAYER_COUNTS).range([0, width])
     const best = bestCounts(game)
     one(p, 'text', 'cmp-ideal').attr('y', 12).text(`Ideal: ${fmtCounts(best)} jogadores`)
     one(p, 'rect', 'cmp-bg').attr('y', 28).attr('height', 4).attr('rx', 2).attr('width', width)

@@ -1,6 +1,6 @@
 import * as d3 from 'd3'
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { esc, hideTip, one, showTip, transition, useWidth } from '../chart'
+import { clip, esc, hideTip, one, showTip, transition, useWidth } from '../chart'
 import { FilterBar } from '../components/FilterBar'
 import { Pagination } from '../components/Pagination'
 import { usePagination } from '../components/usePagination'
@@ -80,10 +80,8 @@ export function StockOpportunities({ games, lib, requirement }: {
 
 const ROW = 44
 const HEAD = 34
-const CHAR = 6.6 // approx. px per character at 13px
 
 const fmtAxis = (t: number) => (t >= 1000 ? `${fmtInt(t / 1000)} mil` : fmtInt(t))
-const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, Math.max(1, n - 1))}…` : s)
 
 type StockRow = { g: Game; owned: boolean; status: string; excess: string | null }
 
@@ -184,7 +182,7 @@ function StockDotPlot({ rows, max, lib }: { rows: Game[]; max: number; lib: Libr
       .attr('href', (d) => gameUrl(d.g))
       .select('text')
       .attr('y', mid - 3)
-      .text((d) => clip(d.g.y ? `${d.g.n} (${d.g.y})` : d.g.n, Math.floor((nameW - 8) / CHAR)))
+      .text((d) => clip(d.g.y ? `${d.g.n} (${d.g.y})` : d.g.n, nameW - 8, 7))
     row
       .select('text.dp-status')
       .attr('y', mid + 13)

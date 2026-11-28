@@ -65,3 +65,9 @@ export function hatchPattern(svg: Sel, id: string, color = '#e6e9ed') {
   one(p, 'rect', 'hatch-line').attr('width', 1.2).attr('height', 6).attr('fill', color)
   return `url(#hatch-${id})`
 }
+
+/** Shortens a label to fit `px` (charPx ≈ average glyph width at the label's font size); '' when not even 2 chars fit. */
+export function clip(s: string, px: number, charPx = 6.6) {
+  const n = Math.floor(px / charPx)
+  return n < 2 ? '' : s.length > n ? `${s.slice(0, n - 1)}…` : s
+}

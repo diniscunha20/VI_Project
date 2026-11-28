@@ -34,8 +34,6 @@
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }
-.brand-sub,
-.topbar-title,
 .nav-label,
 .panel-kicker,
 .crumb {
@@ -43,19 +41,6 @@
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--ink-2);
-}
-.topbar-title {
-  flex: 1;
-  font-weight: 600;
-}
-.topbar-meta {
-  font-size: 12px;
-  color: var(--ink-3);
-}
-.avatar {
-  color: var(--accent);
-  font-weight: 700;
-  font-size: 12px;
 }
 
 .body {
@@ -638,9 +623,6 @@ table.games {
     flex-wrap: wrap;
     border-right: 0;
     border-bottom: 1px solid var(--border);
-  }
-  .topbar-meta {
-    display: none;
   }
   .main {
     padding: 16px;

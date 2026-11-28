@@ -1,7 +1,7 @@
 import * as d3 from 'd3'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { esc, hideTip, one, showTip, transition, useWidth } from '../chart'
-import type { EventProgram, Game, LudoEvent } from '../data'
+import { clip, esc, hideTip, one, showTip, transition, useWidth } from '../chart'
+import { gameUrl, type EventProgram, type Game, type LudoEvent } from '../data'
 
 const initial: EventProgram = { start: 16 * 60, duration: 60, tables: [] }
 function clock(minutes: number) {
@@ -86,8 +86,9 @@ export function ProgramEditor({ event, owned, save }: {
           {!active.gameIds.length && <p className="sub">Ainda sem partidas.</p>}
           {active.gameIds.map((id, i) => {
             const from = start + used(active.gameIds.slice(0, i))
-            const name = byId.get(id)?.n
-            return <div className="program-item" key={i}><div><strong>{name}</strong><small>{clock(from)} – {clock(from + minutes(id))} · {minutes(id)} min</small></div>
+            const game = byId.get(id)
+            const name = game?.n
+            return <div className="program-item" key={i}><div><strong>{game ? <a href={gameUrl(game)}>{name}</a> : name}</strong><small>{clock(from)} – {clock(from + minutes(id))} · {minutes(id)} min</small></div>
               <div className="program-actions">
                 <button aria-label={'Antecipar ' + name} disabled={!i} onClick={() => move(i, -1)}>↑</button>
                 <button aria-label={'Adiar ' + name} disabled={i === active.gameIds.length - 1} onClick={() => move(i, 1)}>↓</button>
@@ -117,7 +118,6 @@ const MS = 60_000 // the time scale works in ms; the program in minutes since mi
 const LABEL_W = 96
 const HEAD = 26
 const ROW = 46
-const CHAR = 6.4 // approx. px per character at 12px, to shorten names that don't fit their block
 const MIN_W = 420
 
 type Table = EventProgram['tables'][number]
@@ -255,11 +255,7 @@ function ProgramTimeline({ tables, start, end, byId, activeId, onSelect }: {
       .select('text')
       .attr('y', (b) => y(b.table.id)! + bh / 2 + 4)
       .attr('x', (b) => at(b.from) + 8)
-      .text((b) => {
-        const fits = Math.floor((at(Math.min(b.to, end)) - at(b.from) - 14) / CHAR)
-        const label = b.free ? `+ ${b.to - b.from} min livres` : b.name
-        return fits < 2 ? '' : label.length > fits ? `${label.slice(0, fits - 1)}…` : label
-      })
+      .text((b) => clip(b.free ? `+ ${b.to - b.from} min livres` : b.name, at(Math.min(b.to, end)) - at(b.from) - 14, 6.4))
   }, [measured, tables, start, end, byId, activeId, wrapRef])
 
   return (
