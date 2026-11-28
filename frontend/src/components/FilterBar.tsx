@@ -1,4 +1,6 @@
+import { useId, useState } from 'react'
 import {
+  AGE_RANGE,
   COMPLEXITY_RANGE,
   DEFAULT_FILTERS,
   DURATION_RANGE,
@@ -6,6 +8,7 @@ import {
   RATING_RANGE,
   STOCK_FILTERS,
   VOTE_STOPS,
+  fmtAge,
   fmtInt,
   fmtNum,
   fmtPlayerCount,
@@ -13,11 +16,46 @@ import {
   type Filters,
 } from '../data'
 
-type Props = { filters: Filters; catalogue?: boolean; onChange: (f: Filters) => void }
+/** `defaults` is where "Limpar" goes back to (an event's own starting limits); the catalogue has fixed ones. */
+type Props = { filters: Filters; catalogue?: boolean; defaults?: Filters; limitsLabel?: string; onChange: (f: Filters) => void }
 
-export function FilterBar({ filters, catalogue, onChange }: Props) {
+const OPEN_KEY = 'ludoteca:advanced-filters'
+const readOpen = () => {
+  try {
+    return localStorage.getItem(OPEN_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+/** One line for the closed "Filtros avançados": what the limits are set to, so the orange still makes sense. */
+function limitsSummary(f: Filters, catalogue?: boolean) {
+  const anyDuration = catalogue && f.maxDuration === STOCK_FILTERS.maxDuration
+  const anyComplexity = f.maxComplexity === COMPLEXITY_RANGE.max
+  return [
+    anyDuration ? null : `≤ ${f.maxDuration} min`,
+    anyComplexity ? null : `complexidade ≤ ${fmtNum(f.maxComplexity)}`,
+    f.minRating > RATING_RANGE.min ? `nota ≥ ${fmtNum(f.minRating)}` : null,
+    !catalogue && f.age < AGE_RANGE.max ? `${f.age}+ anos` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ') || 'sem limites'
+}
+
+export function FilterBar({ filters, catalogue, defaults: given, limitsLabel = 'Limites do evento', onChange }: Props) {
   const set = (patch: Partial<Filters>) => onChange({ ...filters, ...patch })
-  const defaults = catalogue ? STOCK_FILTERS : DEFAULT_FILTERS
+  // the limits sit behind "Filtros avançados"; whether it's open is remembered per browser
+  const [open, setOpen] = useState(readOpen)
+  const panelId = useId() // two filter bars can be mounted at once (Eventos keeps both views)
+  const toggleOpen = () => {
+    setOpen(!open)
+    try {
+      localStorage.setItem(OPEN_KEY, open ? '0' : '1')
+    } catch {
+      /* private mode: just this session */
+    }
+  }
+  const defaults = given ?? (catalogue ? STOCK_FILTERS : DEFAULT_FILTERS)
   const isDefault = (Object.keys(defaults) as (keyof Filters)[]).every((k) => filters[k] === defaults[k])
   const voteIdx = Math.max(0, VOTE_STOPS.indexOf(filters.votes))
 
@@ -51,39 +89,89 @@ export function FilterBar({ filters, catalogue, onChange }: Props) {
           </div>
         </div>
 
-        <div className="filter-group night">
-          <div className="filter-group-label">{catalogue ? 'Duração, complexidade e nota' : 'Limites do evento · a laranja o que cabe'}</div>
-          <div className="filter-group-body">
-            <Slider
-              label={catalogue ? "Duração máx." : "Duração"}
-              value={catalogue && filters.maxDuration === STOCK_FILTERS.maxDuration ? 'qualquer' : `${filters.maxDuration} min`}
-              {...DURATION_RANGE}
-              max={catalogue ? STOCK_FILTERS.maxDuration : DURATION_RANGE.max}
-              v={filters.maxDuration}
-              ticks={[15, 60, 120, 180, 240].map((v) => ({ v, label: `${v}` }))}
-              onChange={(v) => set({ maxDuration: v })}
-            />
-            <Slider
-              label={catalogue ? "Complexidade máx." : "Complexidade"}
-              value={catalogue && filters.maxComplexity === COMPLEXITY_RANGE.max ? 'qualquer' : fmtNum(filters.maxComplexity)}
-              {...COMPLEXITY_RANGE}
-              v={filters.maxComplexity}
-              ticks={[1, 2, 3, 4, 5].map((v) => ({ v, label: `${v}` }))}
-              onChange={(v) => set({ maxComplexity: Math.round(v * 10) / 10 })}
-            />
-            <Slider
-              label="Nota mín."
-              value={filters.minRating > RATING_RANGE.min ? fmtNum(filters.minRating) : 'qualquer'}
-              {...RATING_RANGE}
-              v={filters.minRating}
-              ticks={[5, 6, 7, 8].map((v) => ({ v, label: `${v}` }))}
-              onChange={(v) => set({ minRating: Math.round(v * 10) / 10 })}
-            />
-          </div>
-        </div>
         <button className="btn btn-small filters-clear" disabled={isDefault} onClick={() => onChange(defaults)}>
           Limpar
         </button>
+      </div>
+
+      {/* below the main row, so opening it never resizes the default filters */}
+      <button
+        type="button"
+        className={`advanced-toggle${open ? ' open' : ''}`}
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={toggleOpen}
+      >
+        <span className="advanced-title">
+          Filtros avançados <span className="advanced-caret" aria-hidden>▾</span>
+        </span>
+        <span className="advanced-summary" aria-hidden={open}>
+          {limitsSummary(filters, catalogue)}
+          {!catalogue && ` · ${filters.onlyFit ? 'só os que cabem' : 'a laranja'}`}
+        </span>
+      </button>
+
+      {/* always rendered: the height animates, and `inert` keeps the closed sliders out of the tab order */}
+      <div className={`advanced-wrap${open ? ' open' : ''}`} id={panelId} inert={!open}>
+        <div className="advanced-inner">
+          <div className="filter-group night advanced">
+            {catalogue ? (
+              <div className="filter-group-label">Duração, complexidade e nota</div>
+            ) : (
+              <div className="filter-group-label limits-head">
+                <span>
+                  {limitsLabel} · {filters.onlyFit ? 'só se mostra o que cabe' : 'a laranja o que cabe'}
+                </span>
+                {/* highlight keeps the rest of the collection in view for comparison; "only" removes it */}
+                <span className="segmented limits-mode" role="group" aria-label="O que fazer com os jogos fora dos limites">
+                  <button type="button" aria-pressed={!filters.onlyFit} className={!filters.onlyFit ? 'on' : ''} onClick={() => set({ onlyFit: false })}>
+                    Destacar
+                  </button>
+                  <button type="button" aria-pressed={filters.onlyFit} className={filters.onlyFit ? 'on' : ''} onClick={() => set({ onlyFit: true })}>
+                    Só os que cabem
+                  </button>
+                </span>
+              </div>
+            )}
+            <div className="filter-group-body">
+              <Slider
+                label={catalogue ? "Duração máx." : "Duração"}
+                value={catalogue && filters.maxDuration === STOCK_FILTERS.maxDuration ? 'qualquer' : `${filters.maxDuration} min`}
+                {...DURATION_RANGE}
+                max={catalogue ? STOCK_FILTERS.maxDuration : DURATION_RANGE.max}
+                v={filters.maxDuration}
+                ticks={[15, 60, 120, 180, 240].map((v) => ({ v, label: `${v}` }))}
+                onChange={(v) => set({ maxDuration: v })}
+              />
+              <Slider
+                label={catalogue ? "Complexidade máx." : "Complexidade"}
+                value={catalogue && filters.maxComplexity === COMPLEXITY_RANGE.max ? 'qualquer' : fmtNum(filters.maxComplexity)}
+                {...COMPLEXITY_RANGE}
+                v={filters.maxComplexity}
+                ticks={[1, 2, 3, 4, 5].map((v) => ({ v, label: `${v}` }))}
+                onChange={(v) => set({ maxComplexity: Math.round(v * 10) / 10 })}
+              />
+              <Slider
+                label="Nota mín."
+                value={filters.minRating > RATING_RANGE.min ? fmtNum(filters.minRating) : 'qualquer'}
+                {...RATING_RANGE}
+                v={filters.minRating}
+                ticks={[5, 6, 7, 8].map((v) => ({ v, label: `${v}` }))}
+                onChange={(v) => set({ minRating: Math.round(v * 10) / 10 })}
+              />
+              {!catalogue && (
+                <Slider
+                  label="Mais novo"
+                  value={fmtAge(filters.age)}
+                  {...AGE_RANGE}
+                  v={filters.age}
+                  ticks={[4, 8, 12, 18].map((v) => ({ v, label: v >= AGE_RANGE.max ? 'adulto' : `${v}` }))}
+                  onChange={(v) => set({ age: v })}
+                />
+              )}
+            </div>
+          </div>
+        </div>
       </div>
     </section>
   )

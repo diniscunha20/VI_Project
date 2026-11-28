@@ -6,7 +6,12 @@ The charts only ever show **the collection** — the games Carlos owns (at most 
 never the full 13k-game dataset. Events are lists he creates, picking games from the collection.
 
 Pages and views:
-- **Eventos** (`#eventos`) — create, rename and delete events (game nights, afternoons, days). Each event has two tabs:
+- **Eventos** (`#eventos`) — a *Por evento | Ver tudo* toggle at the top. *Ver tudo* (`#explorar`) shows the same charts with
+  no event: *Coleção* (with the events each game is in) or *Todos os jogos* (the whole dataset, starting at ≥ 1000 votes,
+  collection outlined, games can be added from the selection). Both views keep their state when switching.
+  *Por evento*: create, rename and delete events (game nights, afternoons, days). Creating one asks for the
+  date, start, length, expected people and the youngest participant; these seed the event's own limits and its program,
+  and stay editable in the event's header. Each event has these tabs:
   - *Preparar* — one screen (fits 1440×900): the filter bar, then a 2×2 grid of equal-height panels.
     - *Duração* — histogram of playing time (30-min classes), orange = games that fit the event. Click a bar to select it.
     - *Complexidade × nota* — scatter of the collection, brush-to-zoom; outlined = in the event. Click a point to select it.
@@ -17,11 +22,13 @@ Pages and views:
 - **Coleção** (`#colecao`) — the owned games; add more by searching the BGG dataset by name. *Oportunidades de stock* (`#oportunidades`) suggests titles to buy.
 - **Comparar jogos** (`#comparar`) and the game page (`#jogo?id=…`).
 
-Filters: *Jogadores* (range) and *Votos* narrow the pool; *Duração máx.*, *Complexidade máx.* and *Nota mín.* are the
-event's limits — they mark games in orange instead of hiding them.
+Filters: *Jogadores* (range) and *Votos* narrow the pool; *Duração*, *Complexidade*, *Nota mín.* and *Mais novo* (age)
+are the event's limits — they mark games in orange instead of hiding them. Each event keeps its own limits.
 
-The collection and events are saved in the browser (`localStorage`). On first open a starter library is
-derived from the dataset (most-rated games + three starter events) so the charts aren't empty.
+The collection and events are saved in the browser (`localStorage`). On first open the starter library in
+`frontend/src/seed.json` is loaded: ~220 games and three fully planned events (Halloween, Queima das Fitas, Dia da Criança)
+with their details, limits, games and a filled-in program. A library saved before that seed existed gets its events
+replaced by the seeded ones once (its collection is kept).
 
 ## Running
 

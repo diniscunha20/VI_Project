@@ -14,8 +14,9 @@ const HEIGHT = 170
 const M = { top: 34, right: 16, bottom: 46, left: 44 }
 const GAP = 2 // between the orange and grey segments
 
-export function DurationView({ games, filters, selected, onSelect }: {
+export function DurationView({ games, filters, selected, onSelect, fitLabel = 'cabe no evento' }: {
   games: Game[]
+  fitLabel?: string
   filters: Filters
   selected: number | null
   onSelect: (bin: number | null) => void
@@ -142,7 +143,7 @@ export function DurationView({ games, filters, selected, onSelect }: {
           ev,
           `<div class="tip-title">${b.label} min</div>
           <div class="tip-row"><span>Jogos</span><b>${fmtInt(b.games.length)}</b></div>
-          <div class="tip-row"><span><i class="sw sw-fit"></i>Cabem no evento</span><b>${fmtInt(b.fit)}</b></div>
+          <div class="tip-row"><span><i class="sw sw-fit"></i>${esc(fitLabel[0].toUpperCase() + fitLabel.slice(1))}</span><b>${fmtInt(b.fit)}</b></div>
           ${b.games.length ? '<div class="tip-sub">Melhor nota</div>' : ''}
           ${b.games
             .slice(0, 3)
@@ -153,7 +154,7 @@ export function DurationView({ games, filters, selected, onSelect }: {
       )
       .on('mouseleave', () => hideTip(tipRef.current))
       .on('click', (_, b) => onSelect(selected === b.i ? null : b.i))
-  }, [width, bins, filters.maxDuration, selected, onSelect, wrapRef])
+  }, [width, bins, filters.maxDuration, selected, onSelect, wrapRef, fitLabel])
 
   return (
     <section className="panel chart-panel">
@@ -164,11 +165,13 @@ export function DurationView({ games, filters, selected, onSelect }: {
       </div>
       <div className="legend">
         <span>
-          <i className="sw sw-fit" /> cabe no evento ({fmtInt(fitTotal)})
+          <i className="sw sw-fit" /> {fitLabel} ({fmtInt(fitTotal)})
         </span>
-        <span>
-          <i className="sw sw-rest" /> não cabe
-        </span>
+        {!filters.onlyFit && (
+          <span>
+            <i className="sw sw-rest" /> não cabe
+          </span>
+        )}
         <span>
           <i className="sw-line sw-line-accent" /> limite
         </span>

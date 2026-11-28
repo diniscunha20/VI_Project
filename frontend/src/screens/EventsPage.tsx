@@ -2,8 +2,27 @@ import { useCallback, useDeferredValue, useMemo, useState } from 'react'
 import { FilterBar } from '../components/FilterBar'
 import { Pagination } from '../components/Pagination'
 import { usePagination } from '../components/usePagination'
-import { binLabel, DEFAULT_FILTERS, durationBin, filterGames, fitsNight, fmtInt, fmtNum, fmtPlayers, type Filters, type Game } from '../data'
-import type { LibraryApi } from '../library'
+import {
+  AGE_RANGE,
+  binLabel,
+  clock,
+  durationBin,
+  EVENT_DURATION,
+  eventDuration,
+  eventFilters,
+  eventStart,
+  filterGames,
+  fitsNight,
+  fmtDate,
+  fmtInt,
+  fmtNum,
+  fmtPlayers,
+  parseClock,
+  type Filters,
+  type Game,
+} from '../data'
+import type { EventDetails, LibraryApi } from '../library'
+import { ExplorePage } from './ExplorePage'
 import { ComplexityView } from './ComplexityView'
 import { DurationView } from './DurationView'
 import { PlayersHeatmap } from './PlayersHeatmap'
@@ -13,77 +32,189 @@ import { GameName } from './CollectionPage'
 const PAGE = 25
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
-/** Create events, pick their games with the charts (only from the collection, ≤ 250 games) and run the tables. */
-export function EventsPage({ lib }: { lib: LibraryApi }) {
+/**
+ * Create events, pick their games with the charts (only from the collection, ≤ 250 games) and run the tables.
+ * "Ver tudo" (#explorar) shows the same charts with no event. Both views stay mounted, so switching keeps the
+ * chosen event, the filters and the selection on each side.
+ */
+export function EventsPage({ lib, games, view }: { lib: LibraryApi; games: Game[]; view: 'evento' | 'tudo' }) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  // lives above the keyed editor so switching events keeps the filters
-  const [filters, setFilters] = useState(DEFAULT_FILTERS)
-  const [newName, setNewName] = useState('')
+  const [creating, setCreating] = useState(false)
+  // lives here, not in the editor (which is keyed by event): switching events keeps Preparar / Lista / Programa
+  const [tab, setTab] = useState<EventTab>('prepare')
   const ev = lib.events.find((e) => e.id === selectedId) ?? lib.events[0] ?? null
-
-  const create = () => {
-    const name = newName.trim()
-    if (!name) return
-    setSelectedId(lib.createEvent(name))
-    setNewName('')
-  }
+  const byEvent = view === 'evento'
 
   return (
     <>
       <div className="event-bar">
         <h1 className="event-bar-title">Eventos</h1>
-        {/* a dropdown, not tabs: it holds any number of events without overflowing */}
-        {ev && (
-          <div className="event-picker">
-            <label className="select-label">
-              <select aria-label="Evento" value={ev.id} onChange={(e) => setSelectedId(e.target.value)}>
-                {lib.events.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.name} ({e.gameIds.length} jogos)
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button
-              className="btn btn-small"
-              onClick={() => confirm(`Apagar o evento “${ev.name}”? Os jogos continuam na coleção.`) && lib.deleteEvent(ev.id)}
-            >
-              Apagar evento
+        <nav className="segmented view-toggle" aria-label="Vista">
+          <a href="#eventos" className={byEvent ? 'on' : ''} aria-current={byEvent ? 'page' : undefined}>
+            Por evento
+          </a>
+          <a href="#explorar" className={!byEvent ? 'on' : ''} aria-current={!byEvent ? 'page' : undefined}>
+            Ver tudo
+          </a>
+        </nav>
+      </div>
+
+      <div className="view-pane" hidden={byEvent}>
+        <ExplorePage games={games} lib={lib} />
+      </div>
+      <div className="view-pane" hidden={!byEvent}>
+        {/* same place as "Coleção | Todos os jogos" in Ver tudo: what the charts below are about */}
+        {!creating && (
+          <div className="explore-bar event-row">
+            {/* a dropdown, not tabs: it holds any number of events without overflowing */}
+            {ev && (
+              <div className="event-picker">
+                <label className="select-label">
+                  <select aria-label="Evento" value={ev.id} onChange={(e) => setSelectedId(e.target.value)}>
+                    {lib.events.map((e) => (
+                      <option key={e.id} value={e.id}>
+                        {e.name}
+                        {e.date ? ` · ${fmtDate(e.date)}` : ''} ({e.gameIds.length} jogos)
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  className="btn btn-small"
+                  onClick={() => confirm(`Apagar o evento “${ev.name}”? Os jogos continuam na coleção.`) && lib.deleteEvent(ev.id)}
+                >
+                  Apagar evento
+                </button>
+              </div>
+            )}
+            <button className="btn btn-small btn-primary" onClick={() => setCreating(true)}>
+              + Novo evento
             </button>
           </div>
         )}
-        <form
-          className="inline-form"
-          onSubmit={(e) => {
-            e.preventDefault()
-            create()
+      {creating || !ev ? (
+        <NewEventForm
+          canCancel={!!ev}
+          onCancel={() => setCreating(false)}
+          onCreate={(details) => {
+            setSelectedId(lib.createEvent(details))
+            setCreating(false)
           }}
-        >
-          <input
-            className="text-input"
-            placeholder="Nome do novo evento"
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-          />
-          <button className="btn btn-small" type="submit" disabled={!newName.trim()}>
-            Criar evento
-          </button>
-        </form>
+        />
+      ) : (
+        <EventEditor key={ev.id} lib={lib} eventId={ev.id} view={tab} setView={setTab} />
+      )}
       </div>
-
-      {ev ? <EventEditor key={ev.id} lib={lib} eventId={ev.id} filters={filters} setFilters={setFilters} /> : <div className="panel status">Ainda não há eventos. Crie o primeiro acima.</div>}
     </>
   )
 }
 
-function EventEditor({ lib, eventId, filters, setFilters }: {
-  lib: LibraryApi
-  eventId: string
-  filters: Filters
-  setFilters: (f: Filters) => void
-}) {
+const AGE_OPTIONS = [AGE_RANGE.max, 4, 6, 8, 10, 12, 14, 16]
+const today = () => new Date().toISOString().slice(0, 10)
+
+/** Step 1 of planning: when, how long, how many people and for whom. The limits and the program start from here. */
+function NewEventForm({ canCancel, onCancel, onCreate }: { canCancel: boolean; onCancel: () => void; onCreate: (d: EventDetails) => void }) {
+  const [name, setName] = useState('')
+  const [date, setDate] = useState(today)
+  const [start, setStart] = useState('16:00')
+  const [duration, setDuration] = useState('120')
+  const [people, setPeople] = useState('12')
+  const [age, setAge] = useState(AGE_RANGE.max)
+
+  return (
+    <form
+      className="panel new-event"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (!name.trim()) return
+        onCreate({ name: name.trim(), date: date || undefined, start: parseClock(start), duration: Number(duration), people: Number(people) || undefined, age })
+      }}
+    >
+      <h2 className="panel-title">Novo evento</h2>
+      <p className="sub">Quando é, quanto tempo dura e quem vem. Os limites dos jogos e o programa partem daqui, e pode mudá-los depois.</p>
+      <div className="event-fields">
+        <label className="field field-wide">
+          <span>Nome</span>
+          <input className="text-input" required autoFocus placeholder="ex.: Noite de jogos de festa" value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <label className="field">
+          <span>Data</span>
+          <input className="text-input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        </label>
+        <label className="field">
+          <span>Início</span>
+          <input className="text-input" type="time" required value={start} onChange={(e) => setStart(e.target.value)} />
+        </label>
+        <label className="field">
+          <span>Duração (min)</span>
+          <input className="text-input" type="number" required {...EVENT_DURATION} value={duration} onChange={(e) => setDuration(e.target.value)} />
+        </label>
+        <label className="field">
+          <span>Pessoas esperadas</span>
+          <input className="text-input" type="number" min="1" max="500" value={people} onChange={(e) => setPeople(e.target.value)} />
+        </label>
+        <label className="field">
+          <span>Participante mais novo</span>
+          <select className="text-input" value={age} onChange={(e) => setAge(Number(e.target.value))}>
+            {AGE_OPTIONS.map((a) => (
+              <option key={a} value={a}>
+                {a >= AGE_RANGE.max ? 'Só adultos' : `${a} anos`}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div className="toolbar new-event-actions">
+        <button className="btn btn-primary" type="submit" disabled={!name.trim()}>
+          Criar e escolher jogos
+        </button>
+        {canCancel && (
+          <button className="btn" type="button" onClick={onCancel}>
+            Cancelar
+          </button>
+        )}
+      </div>
+    </form>
+  )
+}
+
+/** A field that saves on blur or Enter, so a half-typed time or number never reaches the event. */
+function DetailInput({ label, value, onSave, ...input }: { label: string; value: string; onSave: (v: string) => void } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'>) {
+  const [draft, setDraft] = useState(value)
+  const [prev, setPrev] = useState(value)
+  if (prev !== value) {
+    setPrev(value)
+    setDraft(value)
+  }
+  return (
+    <label className="detail">
+      <span>{label}</span>
+      <input
+        className="text-input"
+        {...input}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={(e) => (e.target.checkValidity() && draft !== value ? onSave(draft) : setDraft(value))}
+        onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+      />
+    </label>
+  )
+}
+
+type EventTab = 'prepare' | 'list' | 'program'
+
+function EventEditor({ lib, eventId, view, setView }: { lib: LibraryApi; eventId: string; view: EventTab; setView: (t: EventTab) => void }) {
   const ev = lib.events.find((e) => e.id === eventId)!
-  const [view, setView] = useState<'prepare' | 'list' | 'program'>('prepare')
+  // each event keeps its own limits
+  const filters = useMemo(() => eventFilters(ev), [ev])
+  const setFilters = useCallback((f: Filters) => lib.setEventFilters(eventId, f), [lib, eventId])
+  // "Limpar" goes back to what the event's details suggest; the age comes from who's coming, so it stays
+  const defaults = useMemo(() => ({ ...eventFilters({ ...ev, filters: undefined }), age: filters.age }), [ev, filters.age])
+  const start = eventStart(ev)
+  const duration = eventDuration(ev)
+  // the event can't get shorter than its busiest table
+  const byId = useMemo(() => new Map(lib.owned.map((g) => [g.id, g])), [lib.owned])
+  const busiest = Math.max(EVENT_DURATION.min, ...(ev.program?.tables ?? []).map((t) => t.gameIds.reduce((s, id) => s + (byId.get(id)?.t ?? 0), 0)))
   // sliders update on every drag step: charts render from a deferred copy so the thumb stays responsive
   const shown = useDeferredValue(filters)
   const [name, setName] = useState(ev.name)
@@ -122,7 +253,7 @@ function EventEditor({ lib, eventId, filters, setFilters }: {
 
   const rename = () => {
     const n = name.trim()
-    if (n && n !== ev.name) lib.renameEvent(ev.id, n)
+    if (n && n !== ev.name) lib.updateEvent(ev.id, { name: n })
     else setName(ev.name)
   }
 
@@ -150,9 +281,25 @@ function EventEditor({ lib, eventId, filters, setFilters }: {
           </div>
         </div>
       </div>
+      <div className="event-details">
+        <DetailInput label="Data" type="date" value={ev.date ?? ''} onSave={(v) => lib.updateEvent(ev.id, { date: v || undefined })} />
+        <DetailInput label="Início" type="time" required value={clock(start)} onSave={(v) => lib.updateEvent(ev.id, { start: parseClock(v) })} />
+        <DetailInput
+          label="Duração (min)"
+          type="number"
+          required
+          {...EVENT_DURATION}
+          min={busiest}
+          title={busiest > EVENT_DURATION.min ? `Pelo menos ${busiest} min: é o que já está marcado na mesa mais cheia` : undefined}
+          value={String(duration)}
+          onSave={(v) => lib.updateEvent(ev.id, { duration: Number(v) })}
+        />
+        <span className="detail-until">até às {clock(start + duration)}</span>
+        <DetailInput label="Pessoas" type="number" min="1" max="500" value={ev.people ? String(ev.people) : ''} placeholder="—" onSave={(v) => lib.updateEvent(ev.id, { people: Number(v) || undefined })} />
+      </div>
 
       {view === 'program' ? <ProgramEditor event={ev} owned={lib.owned} save={(program) => lib.setProgram(ev.id, program)} />
-      : view === 'prepare' ? <PrepareCharts owned={lib.owned} filters={filters} shown={shown} setFilters={setFilters} eventName={ev.name} inEvent={inEvent} onToggle={(g) => toggle(g.id)} />
+      : view === 'prepare' ? <PrepareCharts owned={lib.owned} filters={filters} defaults={defaults} shown={shown} setFilters={setFilters} eventName={ev.name} inEvent={inEvent} onToggle={(g) => toggle(g.id)} />
       : <>
       <div className="toolbar picker-filters">
         <input className="text-input" type="search" placeholder="Procurar na coleção" value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -222,9 +369,10 @@ function EventEditor({ lib, eventId, filters, setFilters }: {
 }
 
 /** Charts over the filtered collection (top row); the event's games and whatever was clicked (bottom row). */
-function PrepareCharts({ owned, filters, shown, setFilters, eventName, inEvent, onToggle }: {
+function PrepareCharts({ owned, filters, defaults, shown, setFilters, eventName, inEvent, onToggle }: {
   owned: Game[]
   filters: Filters
+  defaults: Filters
   shown: Filters
   setFilters: (f: Filters) => void
   eventName: string
@@ -249,20 +397,18 @@ function PrepareCharts({ owned, filters, shown, setFilters, eventName, inEvent, 
     [],
   )
 
+  // games picked one by one (not a duration class): from the whole collection, so one doesn't vanish when a filter changes
+  const pickedGames = useMemo(() => [...pickedIds].map((id) => owned.find((g) => g.id === id)!).filter(Boolean), [pickedIds, owned])
   const picked =
     bin != null
       ? { title: `Jogos de ${binLabel(bin)} min`, games: pool.filter((g) => g.t && g.t > 0 && durationBin(g) === bin).sort((a, b) => (b.r ?? 0) - (a.r ?? 0)) }
-      : pickedIds.size
-        ? {
-            title: pickedIds.size === 1 ? '1 jogo selecionado' : `${pickedIds.size} jogos selecionados`,
-            // from the whole collection, so a picked game doesn't vanish when a filter changes
-            games: [...pickedIds].map((id) => owned.find((g) => g.id === id)!).filter(Boolean),
-          }
+      : pickedGames.length
+        ? { title: pickedGames.length === 1 ? '1 jogo selecionado' : `${pickedGames.length} jogos selecionados`, games: pickedGames }
         : null
 
   return (
     <>
-      <FilterBar filters={filters} onChange={setFilters} />
+      <FilterBar filters={filters} defaults={defaults} onChange={setFilters} />
       {pool.length === 0 ? (
         <div className="panel status">Nenhum jogo corresponde a estes filtros. Experimente “Limpar”.</div>
       ) : (
@@ -270,10 +416,11 @@ function PrepareCharts({ owned, filters, shown, setFilters, eventName, inEvent, 
           <DurationView games={pool} filters={shown} selected={bin} onSelect={onSelect} />
           <ComplexityView games={pool} filters={shown} eventIds={inEvent} pickedIds={pickedIds} onPick={onPick} />
           <Selection picked={picked} filters={shown} inEvent={inEvent} onToggle={onToggle} onClose={() => setSel(null)} />
-          {inEvent.size === 0 ? (
+          {inEvent.size === 0 && !pickedGames.length ? (
             <div className="panel status">Este evento ainda não tem jogos. Marque-os na seleção ao lado.</div>
           ) : (
-            <PlayersHeatmap games={eventPool} filters={shown} scope={` · ${eventName}`} pickedIds={pickedIds} onPick={onPick} />
+            // picked candidates on top, the event's games below: does the candidate fill a gap?
+            <PlayersHeatmap games={eventPool} filters={shown} scope={` · ${eventName}`} pickedIds={pickedIds} onPick={onPick} pinned={pickedGames} />
           )}
         </div>
       )}
@@ -283,13 +430,16 @@ function PrepareCharts({ owned, filters, shown, setFilters, eventName, inEvent, 
 
 const SEL_PAGE = 5
 
-/** What was clicked in a chart, with a checkbox per game: the one place where games enter or leave the event. */
-function Selection({ picked, filters, inEvent, onToggle, onClose }: {
+/** What was clicked in a chart. In an event, a checkbox per game is the one place where games enter or leave it;
+ *  elsewhere `action` replaces that column (e.g. the collection status when exploring). */
+export function Selection({ picked, filters, inEvent, onToggle, onClose, action, hint }: {
   picked: { title: string; games: Game[] } | null
   filters: Filters
-  inEvent: Set<number>
-  onToggle: (g: Game) => void
+  inEvent?: Set<number>
+  onToggle?: (g: Game) => void
   onClose: () => void
+  action?: { label: string; render: (g: Game) => React.ReactNode }
+  hint?: string
 }) {
   // adding a game to the list keeps the page; switching to a duration class starts at page 1
   const paged = usePagination(picked?.games ?? [], SEL_PAGE, picked?.title.startsWith('Jogos de') ? picked.title : 'list')
@@ -304,13 +454,13 @@ function Selection({ picked, filters, inEvent, onToggle, onClose }: {
         )}
       </div>
       {!picked ? (
-        <p className="sub">Clique numa barra da duração para ver os seus jogos, ou em pontos do gráfico e linhas dos jogadores para juntar vários aqui. Depois marque-os para o evento.</p>
+        <p className="sub">{hint ?? 'Clique numa barra da duração para ver os seus jogos, ou em pontos do gráfico e linhas dos jogadores para juntar vários aqui. Depois marque-os para o evento.'}</p>
       ) : (
         <>
           <table className="games compact">
             <thead>
               <tr>
-                <th className="check-col">Evento</th>
+                <th className={action ? 'action-col' : 'check-col'}>{action?.label ?? 'Evento'}</th>
                 <th className="name-col">Jogo</th>
                 <th className="w-players">Jogadores</th>
                 <th className="num">Min</th>
@@ -321,9 +471,13 @@ function Selection({ picked, filters, inEvent, onToggle, onClose }: {
             <tbody>
               {paged.rows.map((g) => (
                 <tr key={g.id} className={fitsNight(g, filters) ? 'fits' : ''}>
-                  <td className="check-col">
-                    <input type="checkbox" checked={inEvent.has(g.id)} onChange={() => onToggle(g)} aria-label={`${g.n} no evento`} />
-                  </td>
+                  {action ? (
+                    <td className="action-col">{action.render(g)}</td>
+                  ) : (
+                    <td className="check-col">
+                      <input type="checkbox" checked={!!inEvent?.has(g.id)} onChange={() => onToggle?.(g)} aria-label={`${g.n} no evento`} />
+                    </td>
+                  )}
                   <td className="name-col" title={g.n}>
                     <GameName g={g} />
                   </td>

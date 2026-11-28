@@ -1,7 +1,7 @@
 import * as d3 from 'd3'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { esc, hatchPattern, hideTip, one, POLL_FILL, showTip, transition, useWidth } from '../chart'
-import { CAPACITY, bestCounts, bggUrl, fmtCounts, fmtInt, fmtNum, fmtPlayerCount, fmtPlayers, gameUrl, PLAYER_COUNTS, pollLevel, type Game } from '../data'
+import { CAPACITY, bestCounts, bggUrl, eventFilters, fitsNight, fmtCounts, fmtKinds, fmtInt, fmtNum, fmtPlayerCount, fmtPlayers, gameUrl, PLAYER_COUNTS, pollLevel, type Game } from '../data'
 import type { LibraryApi } from '../library'
 import { compareUrl, similarGames } from '../similar'
 
@@ -97,7 +97,7 @@ function Hero({ game, lib }: { game: Game; lib: LibraryApi }) {
         <div className={`status-pill${owned ? ' on' : ''}`}>{owned ? 'Na coleção' : 'Fora da coleção'}</div>
         {owned ? (
           <>
-            <p className="note">{events.length ? `Nos eventos: ${events.map((e) => e.name).join(', ')}` : 'Ainda não está em nenhum evento.'}</p>
+            <GameEvents game={game} lib={lib} />
             <button
               className="btn btn-small btn-quiet"
               onClick={() =>
@@ -124,6 +124,55 @@ function Hero({ game, lib }: { game: Game; lib: LibraryApi }) {
         </a>
       </aside>
     </section>
+  )
+}
+
+/** Which events the game is in (each removable) and a menu to add it to another one. Only for owned games. */
+function GameEvents({ game, lib }: { game: Game; lib: LibraryApi }) {
+  const inEvents = lib.events.filter((e) => e.gameIds.includes(game.id))
+  const others = lib.events.filter((e) => !e.gameIds.includes(game.id))
+  const add = (id: string) => {
+    const ev = lib.events.find((e) => e.id === id)
+    if (ev) lib.setEventGames(ev.id, [...ev.gameIds, game.id])
+  }
+
+  if (!lib.events.length)
+    return (
+      <p className="note">
+        Ainda não há eventos. <a href="#eventos">Criar um evento</a>
+      </p>
+    )
+  return (
+    <div className="game-events">
+      {inEvents.length ? (
+        <ul className="event-chips" aria-label="Eventos com este jogo">
+          {inEvents.map((e) => (
+            <li key={e.id}>
+              {e.name}
+              <button type="button" aria-label={`Tirar de ${e.name}`} title={`Tirar de ${e.name}`} onClick={() => lib.setEventGames(e.id, e.gameIds.filter((id) => id !== game.id))}>
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="note">Ainda não está em nenhum evento.</p>
+      )}
+      {others.length > 0 && (
+        // a select that acts on choice and resets: one control for any number of events
+        <select className="text-input event-add" aria-label="Adicionar a um evento" value="" onChange={(e) => add(e.target.value)}>
+          <option value="" disabled>
+            + Adicionar a um evento…
+          </option>
+          {others.map((e) => (
+            <option key={e.id} value={e.id}>
+              {e.name}
+              {fitsNight(game, eventFilters(e)) ? '' : ' · fora dos limites'}
+            </option>
+          ))}
+        </select>
+      )}
+    </div>
   )
 }
 
@@ -202,8 +251,8 @@ type Metric = {
   label: string
   domain: (vals: number[]) => [number, number]
   fmt: (v: number) => string
-  /** how the game ranks, phrased for Carlos */
-  rank: (below: number) => string
+  /** how the game ranks against the compared group ("da coleção", "do evento"…), phrased for Carlos */
+  rank: (below: number, of: string) => string
 }
 const DURATION_CAP = 240
 const METRICS: Metric[] = [
@@ -212,55 +261,111 @@ const METRICS: Metric[] = [
     label: 'Nota BGG',
     domain: (v) => [Math.floor(Math.min(...v, 6) * 2) / 2, Math.ceil(Math.max(...v, 8) * 2) / 2],
     fmt: (v) => fmtNum(v),
-    rank: (p) => `melhor que ${p}% da coleção`,
+    rank: (p, of) => `melhor que ${p}% ${of}`,
   },
   {
     key: 'w',
     label: 'Complexidade',
     domain: () => [1, 5],
     fmt: (v) => fmtNum(v),
-    rank: (p) => `mais pesado que ${p}%`,
+    rank: (p, of) => `mais pesado que ${p}% ${of}`,
   },
   {
     key: 't',
     label: 'Duração',
     domain: () => [0, DURATION_CAP],
     fmt: (v) => (v >= DURATION_CAP ? `${DURATION_CAP}+ min` : `${v} min`),
-    rank: (p) => `mais longo que ${p}%`,
+    rank: (p, of) => `mais longo que ${p}% ${of}`,
   },
 ]
 const STRIP_H = 46
 const PAD = { left: 8, right: 8 }
 const HIT = 14 // px: hover/click only snaps to a dot this close to the pointer
 
-/** Where the game sits among the games Carlos owns: every owned game is a faint dot, the median a tick. */
-function CollectionCompare({ game, owned }: { game: Game; owned: Game[] }) {
+/** What the game is compared with: always games Carlos owns, all of them or a subset. */
+type CompareRef = { value: string; label: string; of: string; others: Game[]; empty: string }
+
+function compareRefs(game: Game, lib: LibraryApi): CompareRef[] {
+  const owned = lib.owned.filter((g) => g.id !== game.id)
+  return [
+    { value: 'colecao', label: 'a coleção', of: 'da coleção', others: owned, empty: 'A coleção não tem outros jogos.' },
+    ...lib.events.map((ev) => {
+      const ids = new Set(ev.gameIds)
+      return {
+        value: `evento:${ev.id}`,
+        label: `o evento “${ev.name}”`,
+        of: 'do evento',
+        others: owned.filter((g) => ids.has(g.id)),
+        empty: `O evento “${ev.name}” não tem outros jogos.`,
+      }
+    }),
+    ...game.c.map((c) => ({
+      value: `categoria:${c}`,
+      label: `a categoria ${c}`,
+      of: 'da categoria',
+      others: owned.filter((g) => g.c.includes(c)),
+      empty: `Não há outros jogos de ${c} na coleção.`,
+    })),
+  ]
+}
+
+/** Where the game sits among a group of owned games: every game is a faint dot, the median a tick. */
+function CollectionCompare({ game, lib }: { game: Game; lib: LibraryApi }) {
   const [ref, width] = useWidth<HTMLDivElement>()
-  const others = owned.filter((g) => g.id !== game.id)
+  const [choice, setChoice] = useState('colecao')
+  const refs = useMemo(() => compareRefs(game, lib), [game, lib])
+  // a deleted event falls back to the whole collection
+  const cur = refs.find((r) => r.value === choice) ?? refs[0]
+  const events = refs.filter((r) => r.value.startsWith('evento:'))
+  const cats = refs.filter((r) => r.value.startsWith('categoria:'))
+  const others = cur.others
 
   return (
     <section className="panel">
       <div className="panel-head">
-        <h2 className="panel-title">Comparado com a coleção</h2>
+        <label className="select-label compare-title">
+          <h2 className="panel-title">Comparado com</h2>
+          <select value={cur.value} onChange={(e) => setChoice(e.target.value)}>
+            <option value="colecao">a coleção ({fmtInt(refs[0].others.length)})</option>
+            {events.length > 0 && (
+              <optgroup label="Eventos">
+                {events.map((r) => (
+                  <option key={r.value} value={r.value}>
+                    {r.label} ({fmtInt(r.others.length)})
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            {cats.length > 0 && (
+              <optgroup label="Mesma categoria, na coleção">
+                {cats.map((r) => (
+                  <option key={r.value} value={r.value}>
+                    {r.label} ({fmtInt(r.others.length)})
+                  </option>
+                ))}
+              </optgroup>
+            )}
+          </select>
+        </label>
         <div className="compare-key">
           <span><i className="k-game" /> este jogo</span>
           <span><i className="k-median" /> mediana</span>
-          <span><i className="k-dot" /> {fmtInt(others.length)} jogos da coleção</span>
+          <span><i className="k-dot" /> {fmtInt(others.length)} jogos {cur.of}</span>
         </div>
       </div>
       <div ref={ref} className="compare">
         {others.length === 0 ? (
-          <p className="note">A coleção está vazia.</p>
+          <p className="note">{cur.empty}</p>
         ) : (
           width > 0 &&
-          METRICS.map((m) => <CompareStrip key={m.key} metric={m} game={game} others={others} width={width} />)
+          METRICS.map((m) => <CompareStrip key={m.key} metric={m} game={game} others={others} of={cur.of} width={width} />)
         )}
       </div>
     </section>
   )
 }
 
-function CompareStrip({ metric: m, game, others, width }: { metric: Metric; game: Game; others: Game[]; width: number }) {
+function CompareStrip({ metric: m, game, others, of, width }: { metric: Metric; game: Game; others: Game[]; of: string; width: number }) {
   const svgRef = useRef<SVGSVGElement>(null)
   const tipRef = useRef<HTMLDivElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -352,7 +457,7 @@ function CompareStrip({ metric: m, game, others, width }: { metric: Metric; game
       <div className="compare-head">
         <span>{m.label}</span>
         <b>{value != null ? m.fmt(value) : 'Sem dados'}</b>
-        {below != null && <span className="muted">{m.rank(below)}</span>}
+        {below != null && <span className="muted">{m.rank(below, of)}</span>}
       </div>
       <div className="chart-wrap compare-plot" ref={wrapRef}>
         <svg ref={svgRef} role="img" aria-label={`${m.label}: ${value != null ? m.fmt(value) : 'sem dados'}`} />
@@ -400,6 +505,7 @@ function Similar({ game, games, lib }: { game: Game; games: Game[]; lib: Library
                 <td>
                   <a href={gameUrl(other)}>{other.n}</a>
                   {other.y ? <span className="muted"> ({other.y})</span> : null}
+                  {fmtKinds(other) && <span className="row-kind">{fmtKinds(other)}</span>}
                 </td>
                 <td className="muted">{shared.slice(0, 3).join(', ') || '—'}</td>
                 <td>{other.p0 && other.p1 ? fmtPlayers(other) : '—'}</td>
@@ -428,7 +534,7 @@ export function GamePage({ game, games, lib }: { game: Game; games: Game[]; lib:
   return (
     <>
       <Hero game={game} lib={lib} />
-      <CollectionCompare game={game} owned={lib.owned} />
+      <CollectionCompare game={game} lib={lib} />
       <Similar game={game} games={games} lib={lib} />
     </>
   )

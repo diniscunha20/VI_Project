@@ -12,10 +12,13 @@ const SIZE = 8 // marker side (px)
 const N_LABEL_FIT = 4
 const N_LABEL_REST = 2
 
-export function ComplexityView({ games, filters, eventIds, pickedIds, onPick }: {
+/** `fitLabel` / `markLabel` name the orange games and the outlined ones: the event's by default, the collection when exploring. */
+export function ComplexityView({ games, filters, eventIds, pickedIds, onPick, fitLabel = 'cabe no evento', markLabel = 'no evento' }: {
   games: Game[]
   filters: Filters
   eventIds: Set<number>
+  fitLabel?: string
+  markLabel?: string
   pickedIds: Set<number>
   onPick: (g: Game) => void
 }) {
@@ -214,12 +217,12 @@ export function ComplexityView({ games, filters, eventIds, pickedIds, onPick }: 
             row('Duração', `<b>${g.t ? `${g.t} min` : '—'}</b>`) +
             row('Jogadores', `<b>${fmtPlayers(g)}</b>`) +
             row('Votos', `<b>${fmtInt(g.v)}</b>`) +
-            row('Cabe no evento', `<b class="${p.fit ? 'accent' : ''}">${p.fit ? 'sim' : 'não'}</b>`),
+            row(fitLabel[0].toUpperCase() + fitLabel.slice(1), `<b class="${p.fit ? 'accent' : ''}">${p.fit ? 'sim' : 'não'}</b>`),
         )
       })
       .on('mouseleave.tip', hide)
       .on('dblclick', () => setZoomState(null))
-  }, [width, pts, zoom, filters, pickedIds, onPick, wrapRef, games, eventIds])
+  }, [width, pts, zoom, filters, pickedIds, onPick, wrapRef, games, eventIds, fitLabel])
 
   return (
     <section className="panel chart-panel">
@@ -239,17 +242,21 @@ export function ComplexityView({ games, filters, eventIds, pickedIds, onPick }: 
       </div>
       <div className="legend">
         <span>
-          <i className="sw sw-fit" /> cabe no evento
+          <i className="sw sw-fit" /> {fitLabel}
         </span>
-        <span>
-          <i className="sw sw-light" /> não cabe
-        </span>
+        {!filters.onlyFit && (
+          <span>
+            <i className="sw sw-light" /> não cabe
+          </span>
+        )}
         <span>
           <i className="sw-line sw-line-accent" /> limite
         </span>
-        <span>
-          <i className="sw sw-in-event" /> no evento
-        </span>
+        {eventIds.size > 0 && (
+          <span>
+            <i className="sw sw-in-event" /> {markLabel}
+          </span>
+        )}
       </div>
     </section>
   )
