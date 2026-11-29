@@ -36,11 +36,33 @@ const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCa
  * "Ver tudo" (#explorar) shows the same charts with no event. Both views stay mounted, so switching keeps the
  * chosen event, the filters and the selection on each side.
  */
-export function EventsPage({ lib, games, view }: { lib: LibraryApi; games: Game[]; view: 'evento' | 'tudo' }) {
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+export function EventsPage({ lib, games, view, eventId = null }: {
+  lib: LibraryApi
+  games: Game[]
+  view: 'evento' | 'tudo'
+  /** `#eventos?id=…` (e.g. from Comparar eventos): open that event's Lista, showing only its games */
+  eventId?: string | null
+}) {
+  const [selectedId, setSelectedId] = useState<string | null>(eventId)
   const [creating, setCreating] = useState(false)
   // lives here, not in the editor (which is keyed by event): switching events keeps Preparar / Lista / Programa
-  const [tab, setTab] = useState<EventTab>('prepare')
+  const [tab, setTab] = useState<EventTab>(eventId ? 'list' : 'prepare')
+  // the event opened from a link (its Lista starts on "Só os do evento"); bumped so the same event reopens that way
+  const [linked, setLinked] = useState<{ id: string; n: number } | null>(eventId ? { id: eventId, n: 0 } : null)
+  // a new id in the link while the page is open: follow it
+  const [prevEventId, setPrevEventId] = useState(eventId)
+  if (eventId !== prevEventId) {
+    setPrevEventId(eventId)
+    if (eventId) {
+      setSelectedId(eventId)
+      setTab('list')
+      setLinked((l) => ({ id: eventId, n: (l?.n ?? 0) + 1 }))
+    }
+  }
+  const pick = (id: string) => {
+    setSelectedId(id)
+    setLinked(null)
+  }
   const ev = lib.events.find((e) => e.id === selectedId) ?? lib.events[0] ?? null
   const byEvent = view === 'evento'
 
@@ -69,7 +91,7 @@ export function EventsPage({ lib, games, view }: { lib: LibraryApi; games: Game[
             {ev && (
               <div className="event-picker">
                 <label className="select-label">
-                  <select aria-label="Evento" value={ev.id} onChange={(e) => setSelectedId(e.target.value)}>
+                  <select aria-label="Evento" value={ev.id} onChange={(e) => pick(e.target.value)}>
                     {lib.events.map((e) => (
                       <option key={e.id} value={e.id}>
                         {e.name}
@@ -96,12 +118,20 @@ export function EventsPage({ lib, games, view }: { lib: LibraryApi; games: Game[
           canCancel={!!ev}
           onCancel={() => setCreating(false)}
           onCreate={(details) => {
-            setSelectedId(lib.createEvent(details))
+            pick(lib.createEvent(details))
+            setTab('prepare') // a new event starts by choosing games with the charts
             setCreating(false)
           }}
         />
       ) : (
-        <EventEditor key={ev.id} lib={lib} eventId={ev.id} view={tab} setView={setTab} />
+        <EventEditor
+          key={linked?.id === ev.id ? `${ev.id}|link${linked.n}` : ev.id}
+          lib={lib}
+          eventId={ev.id}
+          view={tab}
+          setView={setTab}
+          onlyEvent={linked?.id === ev.id}
+        />
       )}
       </div>
     </>
@@ -202,7 +232,14 @@ function DetailInput({ label, value, onSave, ...input }: { label: string; value:
 
 type EventTab = 'prepare' | 'list' | 'program'
 
-function EventEditor({ lib, eventId, view, setView }: { lib: LibraryApi; eventId: string; view: EventTab; setView: (t: EventTab) => void }) {
+function EventEditor({ lib, eventId, view, setView, onlyEvent = false }: {
+  lib: LibraryApi
+  eventId: string
+  view: EventTab
+  setView: (t: EventTab) => void
+  /** start the Lista on "Só os do evento" */
+  onlyEvent?: boolean
+}) {
   const ev = lib.events.find((e) => e.id === eventId)!
   // each event keeps its own limits
   const filters = useMemo(() => eventFilters(ev), [ev])
@@ -219,7 +256,7 @@ function EventEditor({ lib, eventId, view, setView }: { lib: LibraryApi; eventId
   const [name, setName] = useState(ev.name)
   const [query, setQuery] = useState('')
   const [theme, setTheme] = useState('')
-  const [onlyIn, setOnlyIn] = useState(false)
+  const [onlyIn, setOnlyIn] = useState(onlyEvent)
   const inEvent = useMemo(() => new Set(ev.gameIds), [ev.gameIds])
   const nFit = lib.owned.filter((g) => inEvent.has(g.id) && fitsNight(g, shown)).length
 
@@ -379,7 +416,8 @@ function PrepareCharts({ owned, filters, defaults, shown, setFilters, eventName,
   onToggle: (g: Game) => void
 }) {
   const pool = useMemo(() => filterGames(owned, shown), [owned, shown])
-  const eventPool = useMemo(() => pool.filter((g) => inEvent.has(g.id)), [pool, inEvent])
+  // the event's games, all of them: one added on purpose stays listed even when a limit leaves it out
+  const eventPool = useMemo(() => owned.filter((g) => inEvent.has(g.id)), [owned, inEvent])
   // one selection shared by all four panels (brushing & linking): any chart sets it, every chart highlights it
   const byId = useMemo(() => new Map(owned.map((g) => [g.id, g])), [owned])
   const sel = useChartSelection({ pool, byId, counted: eventPool })
@@ -418,6 +456,7 @@ function PrepareCharts({ owned, filters, defaults, shown, setFilters, eventName,
               highlight={highlight}
               count={sel.count}
               onCount={sel.onCount}
+              keepAll
             />
           )}
         </div>

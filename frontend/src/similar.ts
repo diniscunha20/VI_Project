@@ -12,13 +12,13 @@ function tagSimilarity(tags: Set<string>, other: string[]) {
 /** Highest possible similarity score: 4 (mechanics) + 3 (categories) + 1 + 1 + 1. */
 export const MAX_SIMILARITY = 10
 
-export type SimilarityPart = { key: string; label: string; max: number; value: number; detail: string }
+type SimilarityPart = { key: string; label: string; max: number; value: number; detail: string }
 
 /**
  * The parts of the similarity score, each with its weight as `max`: shared mechanics (4) and categories (3) weigh
  * most, then how close the duration, player range and complexity are (1 each). They add up to `similarity`.
  */
-export function similarityParts(game: Game, other: Game): SimilarityPart[] {
+function similarityParts(game: Game, other: Game): SimilarityPart[] {
   const mechanics = new Set(game.mechanics)
   const categories = new Set(game.c)
   const sharedMech = (other.mechanics ?? []).filter((m) => mechanics.has(m))

@@ -1,6 +1,6 @@
 import * as d3 from 'd3'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { clip, esc, hideTip, one, showTip, transition, useWidth } from '../chart'
+import { clip, esc, hideTip, keyButton, one, showTip, transition, useWidth } from '../chart'
 import { fmtInt } from '../data'
 
 import { REFERENCE_TOP, SHORT, type CategoryRow } from '../categories'
@@ -35,7 +35,6 @@ export function CategoryBars({ rows, candidates, selected, onSelect }: {
     }
     return [...rows].sort(by[sort])
   }, [rows, sort])
-  const nShort = rows.filter((r) => r.owned < SHORT * r.expected).length
 
   useEffect(() => {
     if (!width || !svgRef.current) return
@@ -122,6 +121,7 @@ export function CategoryBars({ rows, candidates, selected, onSelect }: {
       )
       .on('mouseleave', () => hideTip(tipRef.current))
       .on('click', (_, r) => onSelect(r.name))
+    keyButton(row, (r) => `${r.name}: ${r.owned} na coleção, referência ${Math.round(r.expected)}`, (r) => onSelect(r.name))
   }, [width, shown, selected, onSelect, candidates, wrapRef])
 
   return (
@@ -130,8 +130,7 @@ export function CategoryBars({ rows, candidates, selected, onSelect }: {
         <div>
           <h2 className="panel-title">Categorias: coleção vs referência</h2>
           <p className="sub">
-            Quantos jogos da coleção têm cada categoria, comparado com uma coleção do mesmo tamanho com a composição dos{' '}
-            {fmtInt(REFERENCE_TOP)} jogos mais votados do BGG. {nShort > 0 && <b className="accent">{nShort} categorias em falta</b>}
+            Jogos por categoria na coleção vs. o esperado pelos {fmtInt(REFERENCE_TOP)} mais votados do BGG.
           </p>
         </div>
         <div className="toolbar">

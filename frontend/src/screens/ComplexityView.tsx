@@ -261,6 +261,7 @@ export function ComplexityView({
       <div className="panel-head">
         <div>
           <h2>Complexidade × nota</h2>
+          <p className="sub">Cada ponto é um jogo. Arraste para selecionar uma região.</p>
         </div>
         <div className="toolbar">
           {region && !zoom && (

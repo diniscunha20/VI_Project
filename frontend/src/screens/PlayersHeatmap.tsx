@@ -1,9 +1,9 @@
 import * as d3 from 'd3'
 import { useEffect, useMemo, useRef } from 'react'
-import { clip, esc, hatchPattern, hideTip, one, POLL_FILL, showTip, transition, useWidth } from '../chart'
+import { clip, esc, hatchPattern, hideTip, keyButton, one, POLL_FILL, showTip, transition, useWidth } from '../chart'
 import { Pagination } from '../components/Pagination'
 import { usePagination } from '../components/usePagination'
-import { anyPlayers, bestCounts, fitsNight, fmtCounts, fmtNum, fmtPlayerCount, gameUrl, PLAYER_COUNTS, pollLevel, type Filters, type Game } from '../data'
+import { anyPlayers, bestCounts, fitsNight, fmtCounts, fmtGames, fmtGroup, fmtNum, fmtPlayerCount, gameUrl, PLAYER_COUNTS, pollLevel, type Filters, type Game } from '../data'
 
 const LEVEL = ['não recomendado', 'recomendado', 'melhor'] // BGG poll: Not recommended / Recommended / Best
 // all rows show (scrolling inside the panel) up to MAX_ALL; past that (Ver tudo › todos os jogos) they page
@@ -39,7 +39,10 @@ export function PlayersHeatmap({
   highlight = null,
   count = null,
   onCount,
+  keepAll = false,
 }: {
+  /** list every game given, also those outside the limits: an event's own games were chosen on purpose */
+  keepAll?: boolean
   /** linked selection from any chart: rows outside it fade */
   highlight?: Set<number> | null
   /** the player count picked in the coverage row, and how to pick one */
@@ -72,7 +75,7 @@ export function PlayersHeatmap({
   const pinnedIds = new Set(pinned.map((g) => g.id))
   // picked games show even outside the limits: they were chosen on purpose
   const top = onlyPinned ? NO_GAMES : pinned
-  const fitting = useMemo(() => games.filter((g) => g.b && fitsNight(g, filters)), [games, filters])
+  const fitting = useMemo(() => games.filter((g) => g.b && (keepAll || fitsNight(g, filters))), [games, filters, keepAll])
   const rows = onlyPinned ? sorted(pinned) : sorted(fitting.filter((g) => !pinnedIds.has(g.id)))
   // any filter change (or a different selection, when it is the list) goes back to page 1
   const paged = usePagination(rows, rows.length > MAX_ALL ? PAGE : Math.max(rows.length, 1), JSON.stringify(filters) + (onlyPinned ? [...pinnedIds].join() : ''))
@@ -200,7 +203,7 @@ export function PlayersHeatmap({
           tipRef.current!,
           wrapRef.current!,
           ev,
-          `<div class="tip-title">${fmtPlayerCount(d.c)} jogadores</div>` +
+          `<div class="tip-title">${fmtGroup(d.c)}</div>` +
             `<div class="tip-row"><span><i class="sw lv-2"></i>Melhor</span><b>${d.best.length}</b></div>` +
             `<div class="tip-row"><span><i class="sw lv-1"></i>Recomendado</span><b>${d.rec.length}</b></div>` +
             (d.n < GAP_BELOW ? '<div class="tip-sub accent">Poucos jogos bons para este grupo</div>' : '') +
@@ -213,6 +216,7 @@ export function PlayersHeatmap({
       )
       .on('mouseleave', () => hideTip(tipRef.current))
       .on('click', (_, d) => onCount?.(d.c))
+    if (onCount) keyButton(cov, (d) => `Bons para ${fmtGroup(d.c)}: ${fmtGames(d.n)}`, (d) => onCount(d.c))
     one(head, 'line', 'hm-rule').attr('x1', 0).attr('x2', width).attr('y1', headH - 1).attr('y2', headH - 1)
 
     one(svg, 'g', 'hm-sections')
@@ -288,7 +292,7 @@ export function PlayersHeatmap({
           tipRef.current!,
           wrapRef.current!,
           ev,
-          `<div class="tip-title">${esc(d.g.n)}</div><div class="tip-row"><span>${fmtPlayerCount(d.c)} jogadores</span><b>${
+          `<div class="tip-title">${esc(d.g.n)}</div><div class="tip-row"><span>${fmtGroup(d.c)}</span><b>${
             d.v == null ? 'fora da caixa / sem votos' : LEVEL[d.v]
           }</b></div>`,
         ),
@@ -299,6 +303,7 @@ export function PlayersHeatmap({
   return (
     <section className="panel chart-panel">
       <h2>Jogadores ideais{scope}</h2>
+      <p className="sub">Votação do BGG por nº de jogadores. Clique em “Bons para N” para selecionar.</p>
       {lines.length === 0 ? (
         <p className="status">{empty}</p>
       ) : (

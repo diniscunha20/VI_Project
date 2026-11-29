@@ -3,6 +3,7 @@ import { Pagination } from '../components/Pagination'
 import { usePagination } from '../components/usePagination'
 import { CAPACITY, gameUrl, fmtInt, fmtNum, fmtPlayers, type Game } from '../data'
 import type { LibraryApi } from '../library'
+import { Meter } from '../components/Meter'
 import { CoverageMatrix } from './CoverageMatrix'
 
 const RESULTS_PAGE = 15
@@ -213,15 +214,13 @@ export function GameName({ g }: { g: Game }) {
   )
 }
 
-export function Capacity({ n }: { n: number }) {
+function Capacity({ n }: { n: number }) {
   return (
     <div className="capacity" title={`${n} de ${CAPACITY} lugares ocupados`}>
       <span>
         <b>{fmtInt(n)}</b> / {CAPACITY} lugares
       </span>
-      <div className="capacity-bar">
-        <div style={{ width: `${Math.min(100, (n / CAPACITY) * 100)}%` }} />
-      </div>
+      <Meter className="capacity-bar" value={n} max={CAPACITY} height={5} />
     </div>
   )
 }

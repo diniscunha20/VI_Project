@@ -42,9 +42,7 @@
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }
-.nav-label,
-.panel-kicker,
-.crumb {
+.nav-label {
   font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -122,10 +120,6 @@
   font-size: 24px;
   font-weight: 700;
 }
-.crumb {
-  color: var(--accent);
-  font-weight: 700;
-}
 .sub {
   color: var(--ink-2);
   font-size: 12.5px;
@@ -160,11 +154,6 @@
 }
 
 /* ---------- filters ---------- */
-.filters-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
 .filters-row {
   display: flex;
   flex-wrap: wrap;
@@ -598,24 +587,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* drill-down / pinned */
-.drill,
-.pinned-card {
-  margin-top: 16px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
-}
-.drill-head,
-.pinned-card {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 12px;
-}
-.drill h3,
-.pinned-card h3 {
-  font-size: 14px;
-}
 
 table.games {
   width: 100%;
@@ -780,19 +751,6 @@ a.btn {
 .segmented button.on .count {
   color: rgb(255 255 255 / 0.7);
 }
-.filter-event {
-  flex: 1 1 auto;
-}
-.filter-link {
-  align-self: flex-end;
-  padding-bottom: 6px;
-  font-size: 12px;
-  color: var(--accent);
-  text-decoration: none;
-}
-.filter-link:hover {
-  text-decoration: underline;
-}
 
 .capacity {
   min-width: 170px;
@@ -805,15 +763,7 @@ a.btn {
   color: var(--ink);
 }
 .capacity-bar {
-  height: 5px;
   margin-top: 4px;
-  background: var(--grid);
-  border-radius: 3px;
-  overflow: hidden;
-}
-.capacity-bar div {
-  height: 100%;
-  background: var(--accent);
 }
 .sidebar-foot {
   margin-top: auto;
@@ -849,10 +799,6 @@ a.btn {
   margin-right: auto;
 }
 .event-picker select { max-width: 280px; }
-.inline-form {
-  display: flex;
-  gap: 8px;
-}
 .event-title {
   display: flex;
   flex-wrap: wrap;
@@ -917,7 +863,6 @@ a.btn {
 }
 
 .dp-name small { display: block; color: var(--ink-2); margin-top: 3px; }
-.stock-filter a { margin-left: 1em; }
 
 .subnav {
   align-self: flex-start;
@@ -940,10 +885,6 @@ a.btn {
   color: #fff;
   background: var(--ink);
 }
-.coverage-scroll { overflow-x: auto; }
-.coverage-grid { width: 100%; border-spacing: 4px; margin: 12px 0; text-align: center; }
-.coverage-grid button { width: 100%; padding: 5px; border: 1px solid transparent; border-radius: 4px; cursor: pointer; }
-.coverage-grid button[aria-pressed="true"] { border-color: var(--ink); outline: 1px solid var(--ink); }
 
 /* ---------- game page ---------- */
 .game-hero {
@@ -1353,9 +1294,6 @@ a.btn {
   font-size: 11.5px;
   fill: var(--ink-3);
 }
-.dotplot-svg .dp-status.warn {
-  fill: var(--accent);
-}
 .dotplot-svg .dp-line {
   stroke: var(--point);
   stroke-width: 2;
@@ -1519,8 +1457,6 @@ a.btn {
 .program-settings input[type=number] { width: 94px; }
 .program-empty { padding: 30px 12px; text-align: center; background: var(--surface-2); margin-top: 18px; }
 .program-scroll { overflow-x: auto; margin: 20px 0; }
-.table-name { text-align: left; border: 0; border-left: 3px solid transparent; padding: 4px 8px; background: transparent; cursor: pointer; }
-.table-name[aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); }
 .program small { display: block; color: var(--ink-2); }
 .program-details > section { flex: 1 1 270px; min-width: 0; border: 1px solid var(--border); border-radius: 6px; padding: 14px; align-self: start; }
 .program-details h3 { font-size: 15px; }
@@ -2081,15 +2017,6 @@ a.btn {
 }
 .add-bar {
   flex: 1;
-  height: 4px;
-  overflow: hidden;
-  background: var(--grid);
-  border-radius: 2px;
-}
-.add-bar i {
-  display: block;
-  height: 100%;
-  background: var(--accent);
 }
 .add-empty {
   padding: 8px 4px;
@@ -2383,4 +2310,159 @@ a.btn {
 .heatmap-svg .hm-cover.is-picked rect {
   stroke: var(--ink);
   stroke-width: 2.5;
+}
+
+/* Comparar eventos: one bar chart per metric (a bar per event) + composition grid (a column per event) */
+.ec-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ec-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ec-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--ink-3);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.ec-pick b {
+  font-size: 13px;
+}
+.ec-pick.on {
+  background: var(--surface);
+  border-color: var(--ink-2);
+  color: var(--ink-2);
+}
+.ec-pick.on b {
+  color: var(--ink);
+}
+.ec-pick:not(.on) b {
+  text-decoration: line-through;
+}
+.ec-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 18px 28px;
+  margin-top: 12px;
+}
+.ec-metric-title {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.ec-metric .chart-wrap {
+  margin-top: 6px;
+}
+.ec-svg .ec-base {
+  stroke: var(--ink-3);
+}
+.ec-svg .ec-bg,
+.ec-svg .ec-hit {
+  fill: transparent;
+}
+.ec-svg .ec-band.odd {
+  fill: var(--surface-2);
+}
+.ec-svg .ec-band {
+  fill: transparent;
+}
+.ec-svg .ec-name {
+  font-size: 12px;
+  fill: var(--ink);
+}
+.ec-svg .ec-head {
+  font-size: 12px;
+  font-weight: 700;
+  fill: var(--ink);
+}
+.ec-svg .ec-bar {
+  fill: var(--bar);
+  transition: fill 0.15s, opacity 0.15s;
+}
+.ec-svg .ec-val {
+  font-size: 11px;
+  fill: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.ec-svg .is-hover .ec-bar {
+  fill: var(--accent);
+}
+.ec-svg .is-hover .ec-name,
+.ec-svg .is-hover .ec-head {
+  font-weight: 700;
+  fill: var(--accent);
+}
+.ec-svg .dim .ec-bar,
+.ec-svg .dim .ec-val,
+.ec-svg .dim .ec-head {
+  opacity: 0.35;
+}
+
+/* Meter (D3): thin track + filled part */
+.meter {
+  display: block;
+  min-width: 0;
+}
+.meter .meter-track {
+  fill: var(--grid);
+}
+.meter .meter-fill {
+  fill: var(--accent);
+}
+
+/* Comparar eventos: clickable events and cells, details list */
+.ec-svg .ec-row,
+.ec-svg .ec-col,
+.ec-svg .ec-cell {
+  cursor: pointer;
+}
+.ec-svg .ec-col:hover .ec-head {
+  text-decoration: underline;
+}
+.ec-svg .ec-cell:hover .ec-hit {
+  fill: var(--accent-soft);
+}
+.ec-svg .ec-cell.is-picked .ec-hit {
+  fill: var(--accent-soft);
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+.ec-svg .ec-cell.is-picked .ec-bar {
+  fill: var(--accent);
+}
+.ec-hint {
+  margin-top: 8px;
+}
+.ec-detail {
+  margin-top: 12px;
+}
+.ec-games {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 4px 24px;
+}
+
+/* keyboard focus on chart marks (keyButton) */
+svg [role='button']:focus {
+  outline: none;
+}
+svg [role='button']:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }

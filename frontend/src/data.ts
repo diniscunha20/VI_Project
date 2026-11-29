@@ -6,7 +6,6 @@ export interface Game {
   mechanics?: string[]
   wishlist: number | null
   owners: number | null
-  shop?: { copies: number; available: number; end: string; requests: number[]; uses: number[] }
   id: number
   n: string // name
   y: number | null // year published
@@ -120,6 +119,10 @@ export const STOCK_FILTERS: Filters = {
 
 export const anyPlayers = (f: Filters) => f.minPlayers <= PLAYERS_RANGE.min && f.maxPlayers >= PLAYERS_RANGE.max
 export const fmtPlayerCount = (n: number) => (n >= PLAYERS_RANGE.max ? `${PLAYERS_RANGE.max}+` : `${n}`)
+/** "1 jogador", "4 jogadores", "8+ jogadores" */
+export const fmtGroup = (n: number) => `${fmtPlayerCount(n)} ${n === 1 ? 'jogador' : 'jogadores'}`
+/** "1 jogo", "12 jogos" */
+export const fmtGames = (n: number) => `${n.toLocaleString('pt-PT')} ${n === 1 ? 'jogo' : 'jogos'}`
 
 /** Columns of the BGG player poll: 1…7 and 8 = "8+". */
 export const PLAYER_COUNTS = [1, 2, 3, 4, 5, 6, 7, 8]
@@ -175,7 +178,7 @@ export const fitsNight = (g: Game, f: Filters) =>
  * 'fit' = inside every limit.
  */
 export type FitState = 'fit' | 'other' | 'out'
-export type AxisLimit = 'duration' | 'complexity' | 'rating'
+type AxisLimit = 'duration' | 'complexity' | 'rating'
 const insideLimit: Record<AxisLimit, (g: Game, f: Filters) => boolean> = {
   duration: (g, f) => !!g.t && g.t <= f.maxDuration,
   complexity: (g, f) => !!g.w && g.w <= f.maxComplexity,
@@ -187,7 +190,7 @@ export function fitState(g: Game, f: Filters, onAxes: AxisLimit[]): FitState {
 }
 
 /** Games without a box age count as fitting: the dataset leaves it blank for many family games. */
-export const fitsAge = (g: Game, f: Filters) => f.age >= AGE_RANGE.max || !g.minAge || g.minAge <= f.age
+const fitsAge = (g: Game, f: Filters) => f.age >= AGE_RANGE.max || !g.minAge || g.minAge <= f.age
 
 export const hasMinRating = (f: Filters) => f.minRating > RATING_RANGE.min
 

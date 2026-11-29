@@ -12,7 +12,7 @@ export type Region = { w: [number, number]; r: [number, number] }
  * - region: a complexity × rating box (brush on the scatter)
  * - count: a player count (the heatmap's "Bons para N" cell)
  */
-export type ChartSel =
+type ChartSel =
   | { kind: 'bin'; bin: number }
   | { kind: 'ids'; ids: number[] }
   | { kind: 'region'; region: Region }

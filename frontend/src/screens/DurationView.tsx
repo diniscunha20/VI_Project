@@ -1,7 +1,7 @@
 import * as d3 from 'd3'
 import { useEffect, useMemo, useRef } from 'react'
-import { esc, hideTip, one, showTip, transition, useWidth } from '../chart'
-import { BIN, binLabel, durationBin, fitState, fmtInt, fmtNum, N_BINS, type Filters, type Game } from '../data'
+import { esc, hideTip, keyButton, one, showTip, transition, useWidth } from '../chart'
+import { BIN, binLabel, durationBin, fitState, fmtGames, fmtInt, fmtNum, N_BINS, type Filters, type Game } from '../data'
 
 interface Bin {
   i: number
@@ -188,11 +188,18 @@ export function DurationView({ games, filters, selected, onSelect, highlight = n
       )
       .on('mouseleave', () => hideTip(tipRef.current))
       .on('click', (_, b) => onSelect(selected === b.i ? null : b.i))
+    keyButton(
+      bars,
+      (b) => `${b.label} min: ${fmtGames(b.games.length)}, ${b.fit} dentro dos limites`,
+      (b) => onSelect(selected === b.i ? null : b.i),
+    )
+    bars.attr('aria-pressed', (b) => String(selected === b.i))
   }, [width, bins, filters.maxDuration, selected, onSelect, wrapRef, fitLabel, linked, selCount])
 
   return (
     <section className="panel chart-panel">
       <h2>Duração</h2>
+      <p className="sub">Nº de jogos por intervalo de duração. Clique numa barra para selecionar.</p>
       <div className="chart-wrap" ref={wrapRef}>
         <svg ref={svgRef} className="chart histogram" height={HEIGHT} role="img" aria-label="Histograma das durações" />
         <div className="tooltip" ref={tipRef} />

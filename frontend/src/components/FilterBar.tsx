@@ -65,7 +65,6 @@ export function FilterBar({ filters, catalogue, defaults: given, limitsLabel = '
       {title && <h2 className="filters-title">{title}</h2>}
       <div className="filters-row">
         <div className="filter-group">
-          <div className="filter-group-label">Mostrar jogos</div>
           <div className="filter-group-body">
             <RangeSlider
               label="Jogadores"

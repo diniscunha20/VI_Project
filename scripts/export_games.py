@@ -9,7 +9,6 @@ Usage: python3 scripts/export_games.py
 import argparse
 import json
 import re
-from datetime import date
 import sqlite3
 from pathlib import Path
 
@@ -57,20 +56,6 @@ def read_records(path):
     return json.loads(path.read_text()) if path.is_file() else {}
 
 
-def is_count(value):
-    return type(value) is int and value >= 0
-
-
-def stock_fields(gid, shop, end):
-    record = shop.get(str(gid), {})
-    if (is_count(record.get("copies")) and record["copies"] > 0
-            and is_count(record.get("available")) and record["available"] <= record["copies"]
-            and all(isinstance(record.get(key), list) and len(record[key]) == 2
-                    and all(is_count(v) for v in record[key]) for key in ("requests", "uses"))):
-        return {"shop": {**record, "end": end}}
-    return {}
-
-
 # BGG's game types ("subdomains"), in the order of the rank columns at the end of QUERY
 KINDS = ["strategy", "family", "party", "thematic", "war", "abstract", "children", "customizable"]
 
@@ -82,11 +67,7 @@ def kinds(ranks):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--end", type=date.fromisoformat, default=date.today(),
-                        help="Last observation date (YYYY-MM-DD)")
-    args = parser.parse_args()
-    shop = read_records(ROOT / "data" / "shop" / f"{args.end}.json")
+    argparse.ArgumentParser(description=__doc__).parse_args()
     con = sqlite3.connect(DB)
     thumbnails = read_records(ROOT / "scripts" / "bgg_thumbnails.json")
     games = []
@@ -114,7 +95,6 @@ def main():
             "k": kinds(ranks),
             "b": best_players(poll),
             "exactPoll": [POLL.get(v) for v in poll[:10]],
-            **stock_fields(gid, shop, args.end.isoformat()),
         })
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(games, ensure_ascii=False, separators=(",", ":")))

@@ -1,7 +1,7 @@
 import * as d3 from 'd3'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { esc, hideTip, one, showTip, useWidth } from '../chart'
-import { fmtInt, fmtNum, fmtPlayerCount, fmtPlayers, gameUrl, PLAYER_COUNTS, pollLevel, type Game } from '../data'
+import { esc, hideTip, keyButton, one, showTip, useWidth } from '../chart'
+import { fmtGames, fmtGroup, fmtInt, fmtNum, fmtPlayerCount, fmtPlayers, gameUrl, PLAYER_COUNTS, pollLevel, type Game } from '../data'
 
 /** Columns: "up to N minutes", cumulative, so a cell answers "a group of c with N minutes: how many good games?" */
 const LIMITS = [30, 45, 60, 90, 120, 180, Infinity]
@@ -42,7 +42,6 @@ export function CoverageMatrix({ owned }: { owned: Game[] }) {
       })),
     )
   }, [owned, level])
-  const nGaps = cells.filter((d) => d.limit !== Infinity && d.games.length < GAP_BELOW).length
   const sel = picked ? cells.find((d) => d.c === picked.c && d.li === picked.li) ?? null : null
 
   useEffect(() => {
@@ -106,7 +105,7 @@ export function CoverageMatrix({ owned }: { owned: Game[] }) {
           tipRef.current!,
           wrapRef.current!,
           ev,
-          `<div class="tip-title">${fmtPlayerCount(d.c)} jogadores · ${d.limit === Infinity ? 'qualquer duração' : `até ${d.limit} min`}</div>` +
+          `<div class="tip-title">${fmtGroup(d.c)} · ${d.limit === Infinity ? 'qualquer duração' : `até ${d.limit} min`}</div>` +
             `<div class="tip-row"><span>Jogos ${level === 'best' ? 'melhores' : 'bons'} na coleção</span><b>${fmtInt(d.games.length)}</b></div>` +
             (d.limit !== Infinity && d.games.length < GAP_BELOW ? '<div class="tip-sub accent">Falha: poucos jogos para este grupo</div>' : '') +
             d.games
@@ -118,6 +117,11 @@ export function CoverageMatrix({ owned }: { owned: Game[] }) {
       )
       .on('mouseleave', () => hideTip(tipRef.current))
       .on('click', (_, d) => setPicked((p) => (p && p.c === d.c && p.li === d.li ? null : { c: d.c, li: d.li })))
+    keyButton(
+      cell,
+      (d) => `${fmtGroup(d.c)}, ${d.limit === Infinity ? 'qualquer duração' : `até ${d.limit} min`}: ${fmtGames(d.games.length)}`,
+      (d) => setPicked((p) => (p && p.c === d.c && p.li === d.li ? null : { c: d.c, li: d.li })),
+    )
   }, [width, cells, picked, level, wrapRef])
 
   return (
@@ -127,8 +131,9 @@ export function CoverageMatrix({ owned }: { owned: Game[] }) {
           <h2 className="panel-title">Cobertura da coleção</h2>
           <p className="sub">
             Para um grupo de N jogadores com X minutos, quantos jogos da coleção são {level === 'best' ? 'os melhores' : 'bons'} segundo
-            a votação do BGG? {nGaps > 0 && <b className="accent">{nGaps} falhas</b>}
+            a votação do BGG?
           </p>
+          <p className="sub">As colunas são acumuladas.</p>
         </div>
         <div className="segmented" role="group" aria-label="Que votação contar">
           <button aria-pressed={level === 'best'} className={level === 'best' ? 'on' : ''} onClick={() => setLevel('best')}>
@@ -152,9 +157,7 @@ export function CoverageMatrix({ owned }: { owned: Game[] }) {
         </span>
         <span>
           <i className="sw sw-gap" /> falha: menos de {GAP_BELOW}
-        </span>
-        <span className="muted">Colunas acumuladas: “≤ 60” inclui os jogos de 30 e 45 min.</span>
-      </div>
+        </span>      </div>
     </section>
   )
 }
@@ -171,7 +174,7 @@ function CellDetails({ cell, level, onClose }: { cell: Cell | null; level: Level
     <aside className="coverage-detail">
       <div className="panel-head">
         <h3>
-          {fmtPlayerCount(cell.c)} jogadores · {cell.limit === Infinity ? 'qualquer duração' : `até ${cell.limit} min`}
+          {fmtGroup(cell.c)} · {cell.limit === Infinity ? 'qualquer duração' : `até ${cell.limit} min`}
         </h3>
         <button className="btn btn-small btn-quiet" onClick={onClose}>
           Fechar

@@ -3,7 +3,7 @@ import type { Game } from './data'
 /** The reference: the categories' share among the most-voted BGG games, scaled to the size of the collection. */
 export const REFERENCE_TOP = 1500
 export const SHORT = 0.75 // below 75 % of the reference = the collection is short on it
-export const MIN_REFERENCE = 2 // categories that would hold fewer games than this aren't worth a row
+const MIN_REFERENCE = 2 // categories that would hold fewer games than this aren't worth a row
 export type CategoryRow = { name: string; owned: number; expected: number }
 
 /** Per category: owned games vs the reference (its share of the most-voted BGG games × the collection size). */

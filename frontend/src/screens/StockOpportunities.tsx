@@ -6,7 +6,7 @@ import { Pagination } from '../components/Pagination'
 import { usePagination } from '../components/usePagination'
 import { filterGames, fmtInt, fmtNum, gameUrl, hasMinRating, STOCK_FILTERS, type Game } from '../data'
 import type { LibraryApi } from '../library'
-import { demandRatio, matchesGroup, type Requirement } from '../stock'
+import { demandRatio } from '../stock'
 import { biggestGap, categoryRows } from '../categories'
 import { CategoryBars } from './CategoryBars'
 
@@ -21,9 +21,7 @@ function sortScore(game: Game, sort: StockSort) {
   return sort === 'closest' ? -Math.abs(difference) : difference
 }
 
-export function StockOpportunities({ games, lib, requirement }: {
-  games: Game[]; lib: LibraryApi; requirement: Requirement | null
-}) {
+export function StockOpportunities({ games, lib }: { games: Game[]; lib: LibraryApi }) {
   const [filters, setFilters] = useState(STOCK_FILTERS)
   const shown = useDeferredValue(filters)
   const [category, choose] = useState('')
@@ -34,15 +32,13 @@ export function StockOpportunities({ games, lib, requirement }: {
       if (shown.maxDuration < STOCK_FILTERS.maxDuration && (!game.t || game.t > shown.maxDuration)) continue
       if (shown.maxComplexity < STOCK_FILTERS.maxComplexity && (!game.w || game.w > shown.maxComplexity)) continue
       if (hasMinRating(shown) && (game.r ?? 0) < shown.minRating) continue
-      if (requirement && (!matchesGroup(game, requirement.players, requirement.recommended) ||
-        !game.t || game.t > requirement.limit)) continue
       for (const name of new Set(game.c.length ? game.c : ['Sem categoria'])) {
         if (!groups.has(name)) groups.set(name, [])
         groups.get(name)!.push(game)
       }
     }
     return [...groups].sort(([a], [b]) => a.localeCompare(b))
-  }, [games, requirement, shown])
+  }, [games, shown])
   // composition of the collection vs the reference; with nothing chosen, start on the biggest gap
   const catRows = useMemo(() => categoryRows(games, lib.owned), [games, lib.owned])
   const candidates = useMemo(
@@ -57,15 +53,12 @@ export function StockOpportunities({ games, lib, requirement }: {
   // shared axis for the whole category (not just the page) so rows and pages compare; log, so it needs a positive start
   const max = rows.reduce((m, game) => Math.max(m, game.owners ?? 0, game.wishlist ?? 0), 1)
   const min = rows.reduce((m, game) => Math.min(m, ...[game.owners, game.wishlist].filter((v): v is number => !!v && v > 0)), max)
-  const page = usePagination(rows, 12, JSON.stringify([group?.[0], requirement, sort, shown]))
+  const page = usePagination(rows, 12, JSON.stringify([group?.[0], sort, shown]))
   return <>
     <CategoryBars rows={catRows} candidates={candidates} selected={group?.[0] ?? chosen} onSelect={choose} />
     {/* the filters only narrow the candidates, so they sit right above that list, not above the bars */}
     <FilterBar catalogue title={`Filtrar os candidatos${chosen ? ` de ${chosen}` : ''}`} filters={filters} onChange={setFilters}/>
-    {requirement && <p className="panel stock-filter">
-      Grupo de <b>{requirement.players} {requirement.players === 1 ? 'jogador' : 'jogadores'}</b> · {requirement.limit >= 1440 ? 'qualquer duração' : `até ${requirement.limit} min`}
-      {requirement.recommended && ' · jogos bons para esse grupo segundo o BGG'} · <a href="#colecao">voltar à cobertura</a> · <a href="#oportunidades">Limpar</a></p>}
-    {!group && <section className="panel status">Nenhum candidato em “{chosen}” corresponde aos filtros e ao grupo escolhidos.</section>}
+    {!group && <section className="panel status">Nenhum candidato em “{chosen}” corresponde aos filtros.</section>}
     {group && <section className="panel">
       <div className="panel-head"><div><h2>{group[0]} · candidatos</h2>
         <p className="sub">{fmtInt(rows.length)} títulos. Por jogo, quantas pessoas no BGG já o têm e quantas o querem (escala log).</p></div>
@@ -90,7 +83,7 @@ const RATING_W = 40 // room for "7,4" after the name
 
 const fmtAxis = (t: number) => (t >= 1000 ? `${fmtInt(t / 1000)} mil` : fmtInt(t))
 
-type StockRow = { g: Game; owned: boolean; status: string; excess: string | null }
+type StockRow = { g: Game; owned: boolean; status: string }
 
 /** Cleveland dot plot: per title, BGG owners (grey) vs wishlist (blue) on one shared axis. */
 function StockDotPlot({ rows, min, max, lib }: { rows: Game[]; min: number; max: number; lib: LibraryApi }) {
@@ -102,14 +95,7 @@ function StockDotPlot({ rows, min, max, lib }: { rows: Game[]; min: number; max:
     () =>
       rows.map((g) => {
         const owned = lib.ownedIds.has(g.id)
-        const shop = g.shop
-        const copies = shop?.copies ?? 1
-        const excess =
-          owned && shop && shop.available > 0 && shop.requests.length === 2 && shop.uses.length === 2 &&
-          shop.requests.every((n) => n === 0) && shop.uses.every((n) => n === 0)
-            ? `Possível excesso de stock: ${shop.available} disponíveis, sem pedidos nem uso até ${shop.end}.`
-            : null
-        return { g, owned, status: owned ? `Na coleção · ${copies} ${copies === 1 ? 'exemplar' : 'exemplares'}` : 'Fora da coleção', excess }
+        return { g, owned, status: owned ? 'Na coleção' : 'Fora da coleção' }
       }),
     [rows, lib.ownedIds],
   )
@@ -204,8 +190,7 @@ function StockDotPlot({ rows, min, max, lib }: { rows: Game[]; min: number; max:
     row
       .select('text.dp-status')
       .attr('y', mid + 13)
-      .attr('class', (d) => `dp-status${d.excess ? ' warn' : ''}`)
-      .text((d) => (d.excess ? `${d.status} · possível excesso de stock` : d.status))
+      .text((d) => d.status)
 
     const xo = (d: StockRow) => x(d.g.owners || 1)
     const xw = (d: StockRow) => x(d.g.wishlist || 1)
@@ -240,8 +225,7 @@ function StockDotPlot({ rows, min, max, lib }: { rows: Game[]; min: number; max:
           `<div class="tip-title">${esc(d.g.n)}</div>
           <div class="tip-row"><span><i class="sw dp-sw owners"></i>Já têm o jogo</span><b>${value(d.g.owners)}</b></div>
           <div class="tip-row"><span><i class="sw dp-sw wishlist"></i>Na wishlist</span><b>${value(d.g.wishlist)}</b></div>
-          ${demandRatio(d.g) != null ? `<div class="tip-row"><span>Desejos por dono</span><b>${demandRatio(d.g)!.toFixed(2).replace('.', ',')}</b></div>` : ''}
-          ${d.excess ? `<div class="tip-sub accent">${esc(d.excess)}</div>` : ''}`,
+          ${demandRatio(d.g) != null ? `<div class="tip-row"><span>Desejos por dono</span><b>${demandRatio(d.g)!.toFixed(2).replace('.', ',')}</b></div>` : ''}`,
         ),
       )
       .on('mouseleave', () => hideTip(tipRef.current))

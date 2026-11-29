@@ -7,7 +7,7 @@ import { CAPACITY, durationLimit, eventDuration, eventFilters, type EventProgram
  * Saved in this browser's localStorage. Until he changes anything, a starter library is
  * derived from the dataset so the charts aren't empty on first open.
  */
-export interface Library {
+interface Library {
   owned: number[]
   events: LudoEvent[]
   /** which version of the seeded events this library has received */

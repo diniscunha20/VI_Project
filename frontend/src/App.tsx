@@ -5,17 +5,18 @@ import { CollectionPage } from './screens/CollectionPage'
 import { ComparePage } from './screens/ComparePage'
 import { GamePage } from './screens/GamePage'
 import { EventsPage } from './screens/EventsPage'
+import { EventComparePage } from './screens/EventComparePage'
 import { StockOpportunities } from './screens/StockOpportunities'
-import { readRequirement } from './stock'
 import './App.css'
 
 const PAGES = {
   eventos: { label: 'Eventos', question: '' }, // the event header already says it; saves a line
-  oportunidades: { label: 'Oportunidades de stock', question: 'Que títulos considerar para a coleção?' },
+  oportunidades: { label: 'Oportunidades de stock', question: '' },
   jogo: { label: 'Ficha do jogo', question: '' },
-  colecao: { label: 'Coleção', question: 'Que jogos tenho na prateleira?' },
+  colecao: { label: 'Coleção', question: '' },
   explorar: { label: 'Eventos', question: '' }, // "Ver tudo" inside Eventos
-  comparar: { label: 'Comparar jogos', question: 'Como se compara um jogo com os mais parecidos?' },
+  'comparar-eventos': { label: 'Comparar eventos', question: '' },
+  comparar: { label: 'Comparar jogos', question: '' },
 }
 type PageId = keyof typeof PAGES
 const PAGE_IDS = Object.keys(PAGES) as PageId[]
@@ -28,7 +29,6 @@ const pageFromHash = (hash: string): PageId => {
 export default function App() {
   const [hash, setHash] = useState(location.hash)
   const page = pageFromHash(hash)
-  const requirement = useMemo(() => readRequirement(hash), [hash])
   const [games, setGames] = useState<Game[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const lib = useLibrary(games)
@@ -49,6 +49,13 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
 
+  // a different page (or another game's page) starts at the top, not at the scroll of the previous one;
+  // a change inside a page (cards in Comparar, the event in Eventos) keeps where the reader is
+  const scrollKey = page === 'jogo' ? `jogo-${game?.id}` : page
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [scrollKey])
+
   const { label, question } = PAGES[page]
 
   return (
@@ -62,7 +69,7 @@ export default function App() {
 
       <div className="body">
         <nav className="sidebar">
-          <NavGroup label="Planear" ids={['eventos']} page={page === 'explorar' ? 'eventos' : page} />
+          <NavGroup label="Planear" ids={['eventos', 'comparar-eventos']} page={page === 'explorar' ? 'eventos' : page} />
           <NavGroup label="Ludoteca" ids={['colecao', 'comparar']} page={page === 'oportunidades' ? 'colecao' : page} />
           <div className="sidebar-foot">
             <div className="nav-label">Capacidade da ludoteca</div>
@@ -80,7 +87,6 @@ export default function App() {
               <h1>{game?.n ?? label}</h1>
               {game ? <p className="sub">{[game.y, fmtKinds(game), lib.ownedIds.has(game.id) ? 'Na coleção' : 'Fora da coleção'].filter(Boolean).join(' · ')}</p> : question && <p className="sub">{question}</p>}
             </div>
-            <div className="crumb">Ludoteca</div>
           </div>}
 
           {(page === 'colecao' || page === 'oportunidades') && (
@@ -104,15 +110,17 @@ export default function App() {
             <div className="panel status">A carregar jogos…</div>
           ) : page === 'jogo' ? (
             game ? <GamePage key={game.id} game={game} games={games} lib={lib}/> : <div className="panel status">Jogo não encontrado. <a href="#colecao">Abrir catálogo</a></div>
+          ) : page === 'comparar-eventos' ? (
+            <EventComparePage games={games} lib={lib} />
           ) : page === 'comparar' ? (
             <ComparePage games={games} lib={lib} refId={compareId} withIds={compareWith} />
           ) : page === 'oportunidades' ? (
-            <StockOpportunities games={games} lib={lib} requirement={requirement}/>
+            <StockOpportunities games={games} lib={lib} />
           ) : page === 'colecao' ? (
             <CollectionPage games={games} lib={lib} />
           ) : (
             // #eventos and #explorar are the two views of one page (same element, so its state survives the switch)
-            <EventsPage lib={lib} games={games} view={page === 'explorar' ? 'tudo' : 'evento'} />
+            <EventsPage lib={lib} games={games} view={page === 'explorar' ? 'tudo' : 'evento'} eventId={page === 'eventos' ? compareParams.get('id') : null} />
           )}
         </main>
       </div>

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { one, transition, useWidth } from '../chart'
 import { bestCounts, fmtCounts, fmtKinds, fmtNum, gameUrl, PLAYER_COUNTS, type Game } from '../data'
 import type { LibraryApi } from '../library'
+import { Meter } from '../components/Meter'
 import { compareUrl, MAX_SIMILARITY, similarGames, similarityPct } from '../similar'
 
 const MAX_OTHERS = 3 // 4 cards side by side
@@ -52,7 +53,6 @@ export function ComparePage({ games, lib, refId, withIds }: { games: Game[]; lib
       <div className="panel-head">
         <h2 className="panel-title">Comparação lado a lado</h2>
         <span className="compare-count">
-          {cards.length} títulos
           {withIds && (
             <button type="button" className="btn btn-small btn-quiet" onClick={() => goTo(compareUrl(ref))}>
               Repor os mais parecidos
@@ -184,9 +184,7 @@ function AddCard({ games, refGame, exclude, ownedIds, onAdd }: {
                 {fmtKinds(g) && <span className="add-kind">{fmtKinds(g)}</span>}
               </span>
               <span className="add-score" title="Semelhança com o jogo de referência">
-                <span className="add-bar">
-                  <i style={{ width: `${pct}%` }} />
-                </span>
+                <Meter className="add-bar" value={pct} max={100} height={4} />
                 {pct}%
               </span>
             </button>

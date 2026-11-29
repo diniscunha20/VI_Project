@@ -2,7 +2,7 @@ import * as d3 from 'd3'
 import { useLayoutEffect, useState } from 'react'
 
 /** A callback ref that also exposes `.current`, so it works both as `ref={…}` and in effects/handlers. */
-export type ElementRef<T> = ((el: T | null) => void) & { current: T | null }
+type ElementRef<T> = ((el: T | null) => void) & { current: T | null }
 
 /**
  * Tracks the width of an element so D3 charts can redraw on resize.
@@ -29,9 +29,9 @@ export function useWidth<T extends HTMLElement>() {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type Sel = d3.Selection<any, any, any, any>
+type Sel = d3.Selection<any, any, any, any>
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type Trans = d3.Transition<any, any, any, any>
+type Trans = d3.Transition<any, any, any, any>
 
 /** Transition on the svg; instant when the user asks for reduced motion. */
 export function transition(svg: Sel, ms: number): Trans {
@@ -85,4 +85,22 @@ export function hatchPattern(svg: Sel, id: string, color = '#e6e9ed') {
 export function clip(s: string, px: number, charPx = 6.6) {
   const n = Math.floor(px / charPx)
   return n < 2 ? '' : s.length > n ? `${s.slice(0, n - 1)}…` : s
+}
+
+/**
+ * Makes clickable chart marks keyboard buttons: Tab reaches them, Enter / Space does what a click does, and
+ * `label` is what a screen reader announces.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function keyButton<D>(sel: d3.Selection<any, D, any, any>, label: (d: D) => string, act: (d: D) => void) {
+  sel
+    .attr('tabindex', 0)
+    .attr('role', 'button')
+    .attr('aria-label', label)
+    .on('keydown', (ev: KeyboardEvent, d) => {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault()
+        act(d)
+      }
+    })
 }
