@@ -4,9 +4,7 @@ import { Pagination } from '../components/Pagination'
 import { usePagination } from '../components/usePagination'
 import {
   AGE_RANGE,
-  binLabel,
   clock,
-  durationBin,
   EVENT_DURATION,
   eventDuration,
   eventFilters,
@@ -22,6 +20,7 @@ import {
   type Game,
 } from '../data'
 import type { EventDetails, LibraryApi } from '../library'
+import { useChartSelection } from '../selection'
 import { ExplorePage } from './ExplorePage'
 import { ComplexityView } from './ComplexityView'
 import { DurationView } from './DurationView'
@@ -381,30 +380,10 @@ function PrepareCharts({ owned, filters, defaults, shown, setFilters, eventName,
 }) {
   const pool = useMemo(() => filterGames(owned, shown), [owned, shown])
   const eventPool = useMemo(() => pool.filter((g) => inEvent.has(g.id)), [pool, inEvent])
-  // one selection for both charts: a duration class or a single game, shown in the same panel
-  // a bar picks a whole duration class; points and heatmap rows build a list of games, one click adds, another removes
-  const [sel, setSel] = useState<{ bin: number } | { ids: number[] } | null>(null)
-  const bin = sel && 'bin' in sel ? sel.bin : null
-  const pickedIds = useMemo(() => new Set(sel && 'ids' in sel ? sel.ids : []), [sel])
-  const onSelect = useCallback((b: number | null) => setSel(b == null ? null : { bin: b }), [])
-  const onPick = useCallback(
-    (g: Game) =>
-      setSel((s) => {
-        const ids = s && 'ids' in s ? s.ids : []
-        const next = ids.includes(g.id) ? ids.filter((id) => id !== g.id) : [...ids, g.id]
-        return next.length ? { ids: next } : null
-      }),
-    [],
-  )
-
-  // games picked one by one (not a duration class): from the whole collection, so one doesn't vanish when a filter changes
-  const pickedGames = useMemo(() => [...pickedIds].map((id) => owned.find((g) => g.id === id)!).filter(Boolean), [pickedIds, owned])
-  const picked =
-    bin != null
-      ? { title: `Jogos de ${binLabel(bin)} min`, games: pool.filter((g) => g.t && g.t > 0 && durationBin(g) === bin).sort((a, b) => (b.r ?? 0) - (a.r ?? 0)) }
-      : pickedGames.length
-        ? { title: pickedGames.length === 1 ? '1 jogo selecionado' : `${pickedGames.length} jogos selecionados`, games: pickedGames }
-        : null
+  // one selection shared by all four panels (brushing & linking): any chart sets it, every chart highlights it
+  const byId = useMemo(() => new Map(owned.map((g) => [g.id, g])), [owned])
+  const sel = useChartSelection({ pool, byId, counted: eventPool })
+  const { bin, pickedIds, pickedGames, picked, highlight, onSelect, onPick } = sel
 
   return (
     <>
@@ -413,14 +392,33 @@ function PrepareCharts({ owned, filters, defaults, shown, setFilters, eventName,
         <div className="panel status">Nenhum jogo corresponde a estes filtros. Experimente “Limpar”.</div>
       ) : (
         <div className="prepare-grid">
-          <DurationView games={pool} filters={shown} selected={bin} onSelect={onSelect} />
-          <ComplexityView games={pool} filters={shown} eventIds={inEvent} pickedIds={pickedIds} onPick={onPick} />
-          <Selection picked={picked} filters={shown} inEvent={inEvent} onToggle={onToggle} onClose={() => setSel(null)} />
+          <DurationView games={pool} filters={shown} selected={bin} onSelect={onSelect} highlight={highlight} />
+          <ComplexityView
+            games={pool}
+            filters={shown}
+            eventIds={inEvent}
+            pickedIds={pickedIds}
+            onPick={onPick}
+            highlight={highlight}
+            region={sel.region}
+            onRegion={sel.onRegion}
+          />
+          <Selection picked={picked} filters={shown} inEvent={inEvent} onToggle={onToggle} onClose={sel.clear} />
           {inEvent.size === 0 && !pickedGames.length ? (
             <div className="panel status">Este evento ainda não tem jogos. Marque-os na seleção ao lado.</div>
           ) : (
             // picked candidates on top, the event's games below: does the candidate fill a gap?
-            <PlayersHeatmap games={eventPool} filters={shown} scope={` · ${eventName}`} pickedIds={pickedIds} onPick={onPick} pinned={pickedGames} />
+            <PlayersHeatmap
+              games={eventPool}
+              filters={shown}
+              scope={` · ${eventName}`}
+              pickedIds={pickedIds}
+              onPick={onPick}
+              pinned={pickedGames}
+              highlight={highlight}
+              count={sel.count}
+              onCount={sel.onCount}
+            />
           )}
         </div>
       )}
@@ -454,7 +452,7 @@ export function Selection({ picked, filters, inEvent, onToggle, onClose, action,
         )}
       </div>
       {!picked ? (
-        <p className="sub">{hint ?? 'Clique numa barra da duração para ver os seus jogos, ou em pontos do gráfico e linhas dos jogadores para juntar vários aqui. Depois marque-os para o evento.'}</p>
+        <p className="sub">{hint ?? 'Clique numa barra da duração, arraste uma região no gráfico de complexidade, clique num “Bons para N” ou em pontos e linhas para juntar jogos. A seleção destaca-se em todos os gráficos; depois marque-os para o evento.'}</p>
       ) : (
         <>
           <table className="games compact">

@@ -3,6 +3,7 @@ import { Pagination } from '../components/Pagination'
 import { usePagination } from '../components/usePagination'
 import { CAPACITY, gameUrl, fmtInt, fmtNum, fmtPlayers, type Game } from '../data'
 import type { LibraryApi } from '../library'
+import { CoverageMatrix } from './CoverageMatrix'
 
 const RESULTS_PAGE = 15
 const SHELF_PAGE = 25
@@ -58,6 +59,8 @@ export function CollectionPage({ games, lib }: { games: Game[]; lib: LibraryApi 
 
   return (
     <>
+      {/* the question first (where are the gaps?), then the shelf and the catalogue to fill them */}
+      <CoverageMatrix owned={lib.owned} />
       <section className="panel">
         <div className="panel-head">
           <div>

@@ -17,7 +17,8 @@ import {
 } from '../data'
 
 /** `defaults` is where "Limpar" goes back to (an event's own starting limits); the catalogue has fixed ones. */
-type Props = { filters: Filters; catalogue?: boolean; defaults?: Filters; limitsLabel?: string; onChange: (f: Filters) => void }
+/** `title`: says what the filters act on, when that isn't everything on the page (e.g. only the candidate list). */
+type Props = { filters: Filters; catalogue?: boolean; defaults?: Filters; limitsLabel?: string; title?: string; onChange: (f: Filters) => void }
 
 const OPEN_KEY = 'ludoteca:advanced-filters'
 const readOpen = () => {
@@ -42,7 +43,7 @@ function limitsSummary(f: Filters, catalogue?: boolean) {
     .join(' · ') || 'sem limites'
 }
 
-export function FilterBar({ filters, catalogue, defaults: given, limitsLabel = 'Limites do evento', onChange }: Props) {
+export function FilterBar({ filters, catalogue, defaults: given, limitsLabel = 'Limites do evento', title, onChange }: Props) {
   const set = (patch: Partial<Filters>) => onChange({ ...filters, ...patch })
   // the limits sit behind "Filtros avançados"; whether it's open is remembered per browser
   const [open, setOpen] = useState(readOpen)
@@ -61,6 +62,7 @@ export function FilterBar({ filters, catalogue, defaults: given, limitsLabel = '
 
   return (
     <section className="panel filters">
+      {title && <h2 className="filters-title">{title}</h2>}
       <div className="filters-row">
         <div className="filter-group">
           <div className="filter-group-label">Mostrar jogos</div>

@@ -8,6 +8,8 @@
   --ink-3: #7b8490;
   --accent: #c4500f;
   --accent-soft: #fbe9df;
+  /* inside the limits a chart shows, outside another one; ordinal step of --accent, CVD-checked against --bar */
+  --accent-pale: #e39461;
   --bar: #8a939f;
   --point: #c3c9d1;
   --grid: #e6e9ed;

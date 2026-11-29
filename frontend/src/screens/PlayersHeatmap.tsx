@@ -6,10 +6,17 @@ import { usePagination } from '../components/usePagination'
 import { anyPlayers, bestCounts, fitsNight, fmtCounts, fmtNum, fmtPlayerCount, gameUrl, PLAYER_COUNTS, pollLevel, type Filters, type Game } from '../data'
 
 const LEVEL = ['não recomendado', 'recomendado', 'melhor'] // BGG poll: Not recommended / Recommended / Best
-const PAGE = 4
-const ROW = 28
-const HEAD = 30
+// all rows show (scrolling inside the panel) up to MAX_ALL; past that (Ver tudo › todos os jogos) they page
+const MAX_ALL = 60
+const PAGE = 15
+const ROW = 24
+const HEAD = 26
+const COVER = 30 // the "Bons para N" coverage row under the column labels
 const SECTION = 20 // height of a "Seleção" / "No evento" label row
+const GAP_BELOW = 2 // fewer good games than this for a player count = a gap in the event
+// sequential blue for the coverage counts, the same hue as the poll's "melhor"
+const COVER_LO = '#e3ecf5'
+const COVER_HI = '#1f4e79'
 
 type Line = { g: Game; y: number; pinned: boolean }
 const NO_GAMES: Game[] = []
@@ -29,7 +36,15 @@ export function PlayersHeatmap({
   pinnedOnly = false,
   baseLabel = 'No evento',
   empty = 'Nenhum jogo do evento cabe nos limites.',
+  highlight = null,
+  count = null,
+  onCount,
 }: {
+  /** linked selection from any chart: rows outside it fade */
+  highlight?: Set<number> | null
+  /** the player count picked in the coverage row, and how to pick one */
+  count?: number | null
+  onCount?: (c: number) => void
   games: Game[]
   filters: Filters
   scope: string
@@ -42,6 +57,7 @@ export function PlayersHeatmap({
 }) {
   const [wrapRef, width] = useWidth<HTMLDivElement>()
   const svgRef = useRef<SVGSVGElement>(null)
+  const headRef = useRef<SVGSVGElement>(null)
   const tipRef = useRef<HTMLDivElement>(null)
 
   const any = anyPlayers(filters)
@@ -49,14 +65,27 @@ export function PlayersHeatmap({
   const pickedCols = PLAYER_COUNTS.filter(picked)
   // with a player range chosen, games that play best at those counts come first; then by rating
   const score = (g: Game) => pickedCols.reduce((s, c) => s + (pollLevel(g, c) ?? -1), 0)
-  const sorted = (list: Game[]) => [...list].sort((a, b) => score(b) - score(a) || (b.r ?? 0) - (a.r ?? 0))
+  // with a linked selection, its games come first (the rest fade below), so they're never lost in the scroll
+  const lit = (g: Game) => Number(!!highlight?.has(g.id))
+  const sorted = (list: Game[]) => [...list].sort((a, b) => lit(b) - lit(a) || score(b) - score(a) || (b.r ?? 0) - (a.r ?? 0))
   const onlyPinned = pinnedOnly && pinned.length > 0
   const pinnedIds = new Set(pinned.map((g) => g.id))
   // picked games show even outside the limits: they were chosen on purpose
   const top = onlyPinned ? NO_GAMES : pinned
-  const rows = onlyPinned ? sorted(pinned) : sorted(games.filter((g) => g.b && fitsNight(g, filters) && !pinnedIds.has(g.id)))
+  const fitting = useMemo(() => games.filter((g) => g.b && fitsNight(g, filters)), [games, filters])
+  const rows = onlyPinned ? sorted(pinned) : sorted(fitting.filter((g) => !pinnedIds.has(g.id)))
   // any filter change (or a different selection, when it is the list) goes back to page 1
-  const paged = usePagination(rows, PAGE, JSON.stringify(filters) + (onlyPinned ? [...pinnedIds].join() : ''))
+  const paged = usePagination(rows, rows.length > MAX_ALL ? PAGE : Math.max(rows.length, 1), JSON.stringify(filters) + (onlyPinned ? [...pinnedIds].join() : ''))
+
+  // coverage: per player count, how many of the listed games BGG voters call best / recommended at that count
+  const coverage = useMemo(() => {
+    const list = onlyPinned ? pinned : fitting
+    return PLAYER_COUNTS.map((c) => {
+      const best = list.filter((g) => pollLevel(g, c) === 2)
+      const rec = list.filter((g) => pollLevel(g, c) === 1)
+      return { c, best, rec, n: best.length + rec.length }
+    })
+  }, [onlyPinned, pinned, fitting])
   const pageRows = paged.rows
   const pickedKey = pickedCols.join(',')
 
@@ -65,7 +94,7 @@ export function PlayersHeatmap({
     const labelled = top.length > 0 && pageRows.length > 0
     const lines: Line[] = []
     const labels: { text: string; y: number }[] = []
-    let y = HEAD
+    let y = 0
     if (top.length) {
       if (labelled) {
         labels.push({ text: 'Seleção', y })
@@ -92,9 +121,11 @@ export function PlayersHeatmap({
   const clickable = onPick && !onlyPinned ? onPick : undefined
 
   useEffect(() => {
-    if (!width || !svgRef.current) return
+    if (!width || !svgRef.current || !headRef.current) return
     const picks = new Set(pickedKey ? pickedKey.split(',').map(Number) : [])
     const svg = d3.select(svgRef.current).attr('viewBox', `0 0 ${width} ${height}`).attr('height', height)
+    const headH = HEAD + COVER
+    const hsvg = d3.select(headRef.current).attr('viewBox', `0 0 ${width} ${headH}`).attr('height', headH)
     const t = transition(svg, 300)
     const hatch = hatchPattern(svg, 'heatmap')
 
@@ -104,19 +135,20 @@ export function PlayersHeatmap({
     const rateW = Math.round(width * 0.07)
     const x = d3.scaleBand<number>().domain(PLAYER_COUNTS).range([nameW, width - bestW - rateW]).paddingInner(0.08)
 
-    // chosen player counts: a soft band down each picked column
-    one(svg, 'g', 'hm-bands')
-      .selectAll('rect')
-      .data(PLAYER_COUNTS.filter((c) => picks.has(c)), (c) => c as number)
-      .join('rect')
-      .attr('class', 'hm-band')
-      .attr('x', (c) => x(c)! - (x.step() - x.bandwidth()) / 2)
-      .attr('width', x.step())
-      .attr('y', 0)
-      .attr('height', height)
+    // chosen player counts: a soft band down each picked column (in the fixed header and in the rows)
+    for (const [target, hgt] of [[svg, height], [hsvg, headH]] as const)
+      one(target, 'g', 'hm-bands')
+        .selectAll('rect')
+        .data(PLAYER_COUNTS.filter((c) => picks.has(c)), (c) => c as number)
+        .join('rect')
+        .attr('class', 'hm-band')
+        .attr('x', (c) => x(c)! - (x.step() - x.bandwidth()) / 2)
+        .attr('width', x.step())
+        .attr('y', 0)
+        .attr('height', hgt)
 
-    // header
-    const head = one(svg, 'g', 'hm-head')
+    // header (fixed above the scrolling rows)
+    const head = one(hsvg, 'g', 'hm-head')
     one(head, 'text', 'hm-h hm-h-game').attr('x', 0).attr('y', HEAD - 11).text('Jogo')
     head
       .selectAll<SVGTextElement, number>('text.hm-h-col')
@@ -138,7 +170,50 @@ export function PlayersHeatmap({
       .attr('y2', HEAD - 1)
     one(head, 'text', 'hm-h hm-h-best').attr('x', width - bestW - rateW + 16).attr('y', HEAD - 11).text('Melhor com')
     one(head, 'text', 'hm-h hm-h-rate').attr('x', width).attr('y', HEAD - 11).attr('text-anchor', 'end').text('Nota')
-    one(head, 'line', 'hm-rule').attr('x1', 0).attr('x2', width).attr('y1', HEAD).attr('y2', HEAD)
+
+    // coverage row: one cell per player count, darker = more good games; an orange outline marks a gap
+    const maxN = Math.max(GAP_BELOW, ...coverage.map((d) => d.n))
+    const shade = d3.scaleLinear<string>().domain([0, maxN]).range([COVER_LO, COVER_HI]).interpolate(d3.interpolateLab)
+    one(head, 'text', 'hm-cover-label').attr('x', 0).attr('y', HEAD + COVER / 2 + 4).text('Bons para N')
+    const cov = head
+      .selectAll<SVGGElement, (typeof coverage)[number]>('g.hm-cover')
+      .data(coverage, (d) => d.c)
+      .join((enter) => {
+        const g = enter.append('g').attr('class', 'hm-cover')
+        g.append('rect')
+        g.append('text').attr('text-anchor', 'middle')
+        return g
+      })
+      .attr('transform', (d) => `translate(${x(d.c)},${HEAD + 3})`)
+      .classed('gap', (d) => d.n < GAP_BELOW)
+      .classed('is-picked', (d) => d.c === count)
+    cov.select('rect').attr('width', x.bandwidth()).attr('height', COVER - 8).attr('rx', 3).attr('fill', (d) => shade(d.n))
+    cov
+      .select('text')
+      .attr('x', x.bandwidth() / 2)
+      .attr('y', (COVER - 8) / 2 + 4)
+      .attr('class', (d) => (d.n > maxN * 0.55 ? 'on-dark' : ''))
+      .text((d) => d.n)
+    cov
+      .on('mousemove', (ev: MouseEvent, d) =>
+        showTip(
+          tipRef.current!,
+          wrapRef.current!,
+          ev,
+          `<div class="tip-title">${fmtPlayerCount(d.c)} jogadores</div>` +
+            `<div class="tip-row"><span><i class="sw lv-2"></i>Melhor</span><b>${d.best.length}</b></div>` +
+            `<div class="tip-row"><span><i class="sw lv-1"></i>Recomendado</span><b>${d.rec.length}</b></div>` +
+            (d.n < GAP_BELOW ? '<div class="tip-sub accent">Poucos jogos bons para este grupo</div>' : '') +
+            d.best
+              .slice(0, 4)
+              .map((g) => `<div class="tip-row"><span>${esc(g.n)}</span></div>`)
+              .join('') +
+            (onCount ? '<div class="tip-sub">Clique para selecionar estes jogos</div>' : ''),
+        ),
+      )
+      .on('mouseleave', () => hideTip(tipRef.current))
+      .on('click', (_, d) => onCount?.(d.c))
+    one(head, 'line', 'hm-rule').attr('x1', 0).attr('x2', width).attr('y1', headH - 1).attr('y2', headH - 1)
 
     one(svg, 'g', 'hm-sections')
       .selectAll<SVGTextElement, (typeof labels)[number]>('text')
@@ -173,6 +248,7 @@ export function PlayersHeatmap({
     row
       .classed('is-picked', (l) => !!pickedIds?.has(l.g.id))
       .classed('is-pinned', (l) => l.pinned)
+      .classed('dim', (l) => !!highlight && !l.pinned && !highlight.has(l.g.id))
       .style('cursor', () => (clickable ? 'pointer' : null))
       .on('click', (_, l) => clickable?.(l.g))
     row.select('a.hm-name').on('click', (ev: MouseEvent) => ev.stopPropagation())
@@ -201,9 +277,9 @@ export function PlayersHeatmap({
       .data((l) => PLAYER_COUNTS.map((c) => ({ g: l.g, c, v: pollLevel(l.g, c) })), (d) => d.c)
       .join('rect')
       .attr('x', (d) => x(d.c)!)
-      .attr('y', 5)
+      .attr('y', 4)
       .attr('width', x.bandwidth())
-      .attr('height', ROW - 10)
+      .attr('height', ROW - 8)
       .attr('rx', 3)
       .attr('class', (d) => `hm-cell${d.v == null ? ' none' : ''}`)
       .attr('fill', (d) => (d.v == null ? hatch : POLL_FILL[d.v]))
@@ -218,7 +294,7 @@ export function PlayersHeatmap({
         ),
       )
       .on('mouseleave', () => hideTip(tipRef.current))
-  }, [width, lines, labels, height, pickedKey, pickedIds, clickable, wrapRef])
+  }, [width, lines, labels, height, coverage, pickedKey, pickedIds, clickable, wrapRef, highlight, count, onCount])
 
   return (
     <section className="panel chart-panel">
@@ -228,13 +304,19 @@ export function PlayersHeatmap({
       ) : (
         <>
           <div className="chart-wrap" ref={wrapRef}>
-            <svg ref={svgRef} className="chart heatmap-svg" role="img" aria-label="Mapa de calor dos jogadores ideais" />
+            <svg ref={headRef} className="chart heatmap-svg heatmap-head" role="img" aria-label="Quantos jogos são bons para cada número de jogadores" />
+            <div className="hm-scroll">
+              <svg ref={svgRef} className="chart heatmap-svg" role="img" aria-label="Mapa de calor dos jogadores ideais" />
+            </div>
             <div className="tooltip" ref={tipRef} />
           </div>
-          <Pagination pager={paged.pager} />
+          {rows.length > MAX_ALL && <Pagination pager={paged.pager} />}
         </>
       )}
       <div className="legend">
+        <span title="Linha &quot;Bons para N&quot;: jogos com votação melhor ou recomendado; contorno laranja = menos de 2">
+          <i className="sw sw-cover" /> nº de jogos bons
+        </span>
         <span>
           <i className="sw lv-2" /> melhor
         </span>

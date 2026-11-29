@@ -16,10 +16,18 @@ Pages and views:
     - *Duração* — histogram of playing time (30-min classes), orange = games that fit the event. Click a bar to select it.
     - *Complexidade × nota* — scatter of the collection, brush-to-zoom; outlined = in the event. Click a point to select it.
     - *Seleção* — what was clicked, one line per game with an **Evento** checkbox: where games enter or leave the event.
+    - The four panels are linked (one shared selection): a duration bar, a region dragged on the scatter, a "Bons para N"
+      cell or games picked one by one all highlight the same games everywhere — dark bars inside the histogram, the rest
+      faded on the scatter and heatmap — and list them in *Seleção*. Zooming the scatter is the separate *Aproximar* button.
     - *Jogadores ideais* — heatmap of the BGG player-count poll for the event's games.
   - *Lista* — the collection table, for name/theme search and bulk add.
   - *Programa* — tables over the event's timeline, set up as groups arrive.
-- **Coleção** (`#colecao`) — the owned games; add more by searching the BGG dataset by name. *Oportunidades de stock* (`#oportunidades`) suggests titles to buy.
+- **Coleção** (`#colecao`) — opens with *Cobertura da coleção*: a heatmap of player count (1–8+) × time available
+  (cumulative: ≤ 30 … qualquer). Each cell counts the owned games BGG voters call best (or best/recommended) at that
+  player count that fit in that time; fewer than 2 = a gap (orange outline). Clicking a cell lists the games. Then the owned games; add more by searching the BGG dataset by name. *Oportunidades de stock* (`#oportunidades`) suggests titles to buy:
+  ranked bars per category, owned games (bar) vs a reference tick (the category's share of the 1500 most-voted BGG
+  games × the collection size), orange below 75 % of it; it opens on the biggest gap, and clicking a bar lists that
+  category's candidates (BGG owners vs wishlist).
 - **Comparar jogos** (`#comparar`) and the game page (`#jogo?id=…`).
 
 Filters: *Jogadores* (range) and *Votos* narrow the pool; *Duração*, *Complexidade*, *Nota mín.* and *Mais novo* (age)

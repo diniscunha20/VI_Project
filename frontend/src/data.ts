@@ -168,6 +168,24 @@ export function filterGames(owned: Game[], f: Filters): Game[] {
 export const fitsNight = (g: Game, f: Filters) =>
   !!g.t && g.t <= f.maxDuration && !!g.w && g.w <= f.maxComplexity && (!hasMinRating(f) || (g.r ?? 0) >= f.minRating) && fitsAge(g, f)
 
+/**
+ * Where a game stands against the limits, for a chart whose axes show only some of them:
+ * 'out' = outside a limit the chart's axes show (it sits past the limit line);
+ * 'other' = inside those, but outside a limit the chart can't show (so it isn't mistaken for an error);
+ * 'fit' = inside every limit.
+ */
+export type FitState = 'fit' | 'other' | 'out'
+export type AxisLimit = 'duration' | 'complexity' | 'rating'
+const insideLimit: Record<AxisLimit, (g: Game, f: Filters) => boolean> = {
+  duration: (g, f) => !!g.t && g.t <= f.maxDuration,
+  complexity: (g, f) => !!g.w && g.w <= f.maxComplexity,
+  rating: (g, f) => !hasMinRating(f) || (g.r ?? 0) >= f.minRating,
+}
+export function fitState(g: Game, f: Filters, onAxes: AxisLimit[]): FitState {
+  if (!onAxes.every((k) => insideLimit[k](g, f))) return 'out'
+  return fitsNight(g, f) ? 'fit' : 'other'
+}
+
 /** Games without a box age count as fitting: the dataset leaves it blank for many family games. */
 export const fitsAge = (g: Game, f: Filters) => f.age >= AGE_RANGE.max || !g.minAge || g.minAge <= f.age
 

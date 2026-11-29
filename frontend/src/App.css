@@ -430,6 +430,9 @@
 .histogram .seg-fit {
   fill: var(--accent);
 }
+.histogram .seg-other {
+  fill: var(--accent-pale);
+}
 .histogram .bar rect:not(.hit) {
   transition: opacity 0.2s;
 }
@@ -456,11 +459,16 @@
 /* scatter */
 .scatter .pt {
   fill: var(--point);
-  stroke: var(--surface);
+  fill-opacity: 0.85;
+  stroke: var(--surface); /* 1px surface ring keeps overlapping dots apart */
   stroke-width: 1;
+}
+.scatter .pt.other {
+  fill: var(--accent-pale);
 }
 .scatter .pt.fit {
   fill: var(--accent);
+  fill-opacity: 1;
 }
 .scatter .pt.in-event {
   stroke: var(--ink);
@@ -522,9 +530,13 @@
 .sw-in-event {
   background: var(--point);
   box-shadow: inset 0 0 0 1.5px var(--ink);
+  border-radius: 50%;
 }
 .sw-rest {
   background: var(--bar);
+}
+.sw-other {
+  background: var(--accent-pale);
 }
 .sw-light {
   background: var(--point);
@@ -904,10 +916,7 @@ a.btn {
   margin-top: 0;
 }
 
-.stock-categories { display: grid; grid-template-columns: repeat(auto-fill,minmax(180px,1fr)); gap: 6px; max-height: 180px; overflow: auto; margin-top: 12px; }
-.stock-categories button { background: var(--surface-2); border: 1px solid var(--border); padding: 8px 10px; border-radius: 6px; text-align: left; cursor: pointer; }
-.stock-categories button[aria-pressed="true"] { border-color: #bd5314; background: #fff2e6; }
-.stock-categories small, .dp-name small { display: block; color: var(--ink-2); margin-top: 3px; }
+.dp-name small { display: block; color: var(--ink-2); margin-top: 3px; }
 .stock-filter a { margin-left: 1em; }
 
 .subnav {
@@ -2129,4 +2138,249 @@ a.btn {
   display: block;
   font-size: 11px;
   color: var(--ink-3);
+}
+
+/* heatmap: fixed header with the coverage row; the game rows scroll under it */
+.hm-scroll {
+  max-height: 264px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.heatmap-svg .hm-cover-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  fill: var(--ink-2);
+}
+.heatmap-svg .hm-cover text {
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  fill: var(--ink);
+  pointer-events: none;
+}
+.heatmap-svg .hm-cover text.on-dark {
+  fill: #fff;
+}
+.heatmap-svg .hm-cover.gap rect {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.sw-cover {
+  background: linear-gradient(90deg, #e3ecf5, #1f4e79);
+  width: 18px !important;
+}
+.tip-sub.accent {
+  color: var(--accent);
+}
+
+/* Coleção · coverage matrix: players × time available */
+.coverage-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(240px, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+@media (max-width: 1000px) {
+  .coverage-body {
+    grid-template-columns: 1fr;
+  }
+}
+.coverage-svg .cov-axis-title {
+  font-size: 11px;
+  fill: var(--ink-3);
+}
+.coverage-svg .cov-col,
+.coverage-svg .cov-row {
+  font-size: 11.5px;
+  font-weight: 600;
+  fill: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.coverage-svg .cov-cell {
+  cursor: pointer;
+}
+.coverage-svg .cov-cell text {
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  fill: var(--ink);
+  pointer-events: none;
+}
+.coverage-svg .cov-cell text.on-dark {
+  fill: #fff;
+}
+.coverage-svg .cov-cell:hover .cov-fill {
+  filter: brightness(0.94);
+}
+.coverage-svg .cov-cell.gap .cov-fill {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.coverage-svg .cov-cell.is-picked .cov-fill {
+  stroke: var(--ink);
+  stroke-width: 2.5;
+}
+.sw-gap {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.coverage-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--surface-2);
+  border-radius: 6px;
+}
+.coverage-detail.empty {
+  justify-content: center;
+  min-height: 120px;
+}
+.coverage-detail h3 {
+  margin: 0;
+  font-size: 13.5px;
+}
+.coverage-detail .btn {
+  align-self: flex-start;
+  margin-left: 0;
+}
+.coverage-games {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 260px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+}
+.coverage-games li {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.coverage-games a {
+  overflow: hidden;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.coverage-games .muted {
+  flex-shrink: 0;
+  font-size: 11.5px;
+}
+.accent {
+  color: var(--accent);
+}
+
+/* a filter bar that only scopes part of the page names what it filters */
+.filters-title {
+  margin: 0 0 2px;
+  font-size: 14px;
+}
+/* Oportunidades dot plot: BGG rating at the end of the name column */
+.dotplot-svg .dp-rating {
+  font-size: 12px;
+  font-weight: 700;
+  fill: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.dotplot-svg .dp-rating-head {
+  font-size: 11px;
+  font-weight: 600;
+  fill: var(--ink-3);
+}
+/* solid variant of the legend's line swatch (a reference tick, not a limit) */
+.sw-line-solid {
+  border-left-style: solid !important;
+}
+
+/* Oportunidades · categories: collection (bar) vs reference (tick), orange = short */
+.cb-scroll {
+  max-height: 440px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.cb-svg .cb-grid {
+  stroke: var(--grid);
+}
+.cb-svg .cb-tick {
+  font-size: 10.5px;
+  fill: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.cb-svg .cb-row {
+  cursor: pointer;
+}
+.cb-svg .cb-bg {
+  fill: transparent;
+}
+.cb-svg .cb-row:hover .cb-bg {
+  fill: var(--surface-2);
+}
+.cb-svg .cb-row.is-selected .cb-bg {
+  fill: var(--accent-soft);
+}
+.cb-svg .cb-name {
+  font-size: 12px;
+  fill: var(--ink);
+}
+.cb-svg .cb-row.is-selected .cb-name {
+  font-weight: 700;
+}
+.cb-svg .cb-bar {
+  fill: var(--bar);
+}
+.cb-svg .cb-row.short .cb-bar {
+  fill: var(--accent);
+}
+.cb-svg .cb-ref {
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.cb-svg .cb-val {
+  font-size: 11px;
+  fill: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.category-bars .toolbar {
+  flex-wrap: nowrap;
+}
+
+/* linked selection (brushing & linking across the Preparar charts) */
+.scatter .pt.dim {
+  fill-opacity: 0.12;
+  stroke-opacity: 0.2;
+}
+.scatter .sel-region {
+  fill: var(--ink);
+  fill-opacity: 0.05;
+  stroke: var(--ink);
+  stroke-width: 1;
+}
+.histogram .bar.is-linked .seg-fit,
+.histogram .bar.is-linked .seg-other,
+.histogram .bar.is-linked .seg-rest {
+  opacity: 0.35;
+}
+.histogram .seg-sel {
+  fill: var(--ink);
+}
+.sw-sel {
+  background: var(--ink);
+}
+.heatmap-svg .hm-row.dim {
+  opacity: 0.3;
+}
+.heatmap-svg .hm-cover {
+  cursor: pointer;
+}
+.heatmap-svg .hm-cover.is-picked rect {
+  stroke: var(--ink);
+  stroke-width: 2.5;
 }

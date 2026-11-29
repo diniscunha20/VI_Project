@@ -1,7 +1,8 @@
 import { useCallback, useDeferredValue, useMemo, useState } from 'react'
 import { FilterBar } from '../components/FilterBar'
-import { binLabel, CAPACITY, DEFAULT_FILTERS, durationBin, filterGames, fmtInt, PLAYERS_RANGE, type Filters, type Game } from '../data'
+import { CAPACITY, DEFAULT_FILTERS, filterGames, fmtInt, PLAYERS_RANGE, type Filters, type Game } from '../data'
 import type { LibraryApi } from '../library'
+import { useChartSelection } from '../selection'
 import { ComplexityView } from './ComplexityView'
 import { DurationView } from './DurationView'
 import { Selection } from './EventsPage'
@@ -28,27 +29,10 @@ export function ExplorePage({ games, lib }: { games: Game[]; lib: LibraryApi }) 
   const pool = useMemo(() => filterGames(source, shown), [source, shown])
   const marked = scope === 'todos' ? lib.ownedIds : NO_IDS
 
-  const [sel, setSel] = useState<{ bin: number } | { ids: number[] } | null>(null)
-  const bin = sel && 'bin' in sel ? sel.bin : null
-  const pickedIds = useMemo(() => new Set(sel && 'ids' in sel ? sel.ids : []), [sel])
-  const onSelect = useCallback((b: number | null) => setSel(b == null ? null : { bin: b }), [])
-  const onPick = useCallback(
-    (g: Game) =>
-      setSel((s) => {
-        const ids = s && 'ids' in s ? s.ids : []
-        const next = ids.includes(g.id) ? ids.filter((id) => id !== g.id) : [...ids, g.id]
-        return next.length ? { ids: next } : null
-      }),
-    [],
-  )
+  // the same linked selection as in Preparar; the heatmap counts the pool (no event here)
   const byId = useMemo(() => new Map(games.map((g) => [g.id, g])), [games])
-  const pickedGames = useMemo(() => [...pickedIds].map((id) => byId.get(id)).filter((g): g is Game => !!g), [pickedIds, byId])
-  const picked =
-    bin != null
-      ? { title: `Jogos de ${binLabel(bin)} min`, games: pool.filter((g) => g.t && g.t > 0 && durationBin(g) === bin).sort((a, b) => (b.r ?? 0) - (a.r ?? 0)) }
-      : pickedGames.length
-        ? { title: pickedGames.length === 1 ? '1 jogo selecionado' : `${pickedGames.length} jogos selecionados`, games: pickedGames }
-        : null
+  const sel = useChartSelection({ pool, byId, counted: pool })
+  const { bin, pickedIds, pickedGames, picked, highlight, onSelect, onPick } = sel
 
   // which events use each owned game: what "Explorar a coleção" tells that the shelf alone doesn't
   const eventsOf = useMemo(() => {
@@ -95,7 +79,7 @@ export function ExplorePage({ games, lib }: { games: Game[]; lib: LibraryApi }) 
               className={scope === id ? 'on' : ''}
               onClick={() => {
                 setScope(id)
-                setSel(null)
+                sel.clear()
               }}
             >
               {label}
@@ -117,20 +101,23 @@ export function ExplorePage({ games, lib }: { games: Game[]; lib: LibraryApi }) 
         <div className="panel status">Nenhum jogo corresponde a estes filtros. Experimente “Limpar”.</div>
       ) : (
         <div className="prepare-grid">
-          <DurationView games={pool} filters={shown} selected={bin} onSelect={onSelect} fitLabel="cabe nos limites" />
+          <DurationView games={pool} filters={shown} selected={bin} onSelect={onSelect} highlight={highlight} fitLabel="cabe nos limites" />
           <ComplexityView
             games={pool}
             filters={shown}
             eventIds={marked}
             pickedIds={pickedIds}
             onPick={onPick}
+            highlight={highlight}
+            region={sel.region}
+            onRegion={sel.onRegion}
             fitLabel="cabe nos limites"
             markLabel="na coleção"
           />
           <Selection
             picked={picked}
             filters={shown}
-            onClose={() => setSel(null)}
+            onClose={sel.clear}
             action={action}
             hint={
               scope === 'todos'
@@ -147,6 +134,9 @@ export function ExplorePage({ games, lib }: { games: Game[]; lib: LibraryApi }) 
             onPick={onPick}
             pinned={pickedGames}
             pinnedOnly
+            highlight={highlight}
+            count={sel.count}
+            onCount={sel.onCount}
             empty="Nenhum jogo cabe nos limites."
           />
         </div>
