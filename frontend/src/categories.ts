@@ -10,9 +10,17 @@ export type CategoryRow = { name: string; owned: number; expected: number }
 export function categoryRows(games: Game[], owned: Game[]): CategoryRow[] {
   const top = [...games].sort((a, b) => b.v - a.v).slice(0, REFERENCE_TOP)
   const share = new Map<string, number>()
-  for (const g of top) for (const c of g.c) share.set(c, (share.get(c) ?? 0) + 1 / top.length)
+  for (const g of top) {
+    for (const c of g.c) {
+      share.set(c, (share.get(c) ?? 0) + 1 / top.length)
+    }
+  }
   const have = new Map<string, number>()
-  for (const g of owned) for (const c of g.c) have.set(c, (have.get(c) ?? 0) + 1)
+  for (const g of owned) {
+    for (const c of g.c) {
+      have.set(c, (have.get(c) ?? 0) + 1)
+    }
+  }
   return [...share]
     .map(([name, s]) => ({ name, owned: have.get(name) ?? 0, expected: s * owned.length }))
     .filter((r) => r.expected >= MIN_REFERENCE)

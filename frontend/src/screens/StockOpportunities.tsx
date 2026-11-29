@@ -13,14 +13,26 @@ import { CategoryBars } from './CategoryBars'
 type StockSort = 'ratio' | 'rating' | 'wishlist' | 'owners' | 'closest' | 'surplus'
 
 function sortScore(game: Game, sort: StockSort) {
-  if (sort === 'rating') return game.r ?? -Infinity
-  if (sort === 'ratio') return (game.owners ?? 0) >= 50 ? demandRatio(game) ?? -Infinity : -Infinity
-  if (sort === 'wishlist' || sort === 'owners') return game[sort] ?? -Infinity
-  if (game.wishlist == null || game.owners == null) return -Infinity
+  if (sort === 'rating') {
+    return game.r ?? -Infinity
+  }
+  if (sort === 'ratio') {
+    return (game.owners ?? 0) >= 50 ? demandRatio(game) ?? -Infinity : -Infinity
+  }
+  if (sort === 'wishlist' || sort === 'owners') {
+    return game[sort] ?? -Infinity
+  }
+  if (game.wishlist == null || game.owners == null) {
+    return -Infinity
+  }
   const difference = game.wishlist - game.owners
   return sort === 'closest' ? -Math.abs(difference) : difference
 }
 
+/**
+ * Oportunidades de stock: categories where the collection is below the reference share, and for the chosen
+ * category the candidate games ranked by BGG demand (owners vs wishlist dot plot).
+ */
 export function StockOpportunities({ games, lib }: { games: Game[]; lib: LibraryApi }) {
   const [filters, setFilters] = useState(STOCK_FILTERS)
   const shown = useDeferredValue(filters)
@@ -29,11 +41,19 @@ export function StockOpportunities({ games, lib }: { games: Game[]; lib: Library
   const categories = useMemo(() => {
     const groups = new Map<string, Game[]>()
     for (const game of filterGames(games, shown)) {
-      if (shown.maxDuration < STOCK_FILTERS.maxDuration && (!game.t || game.t > shown.maxDuration)) continue
-      if (shown.maxComplexity < STOCK_FILTERS.maxComplexity && (!game.w || game.w > shown.maxComplexity)) continue
-      if (hasMinRating(shown) && (game.r ?? 0) < shown.minRating) continue
+      if (shown.maxDuration < STOCK_FILTERS.maxDuration && (!game.t || game.t > shown.maxDuration)) {
+        continue
+      }
+      if (shown.maxComplexity < STOCK_FILTERS.maxComplexity && (!game.w || game.w > shown.maxComplexity)) {
+        continue
+      }
+      if (hasMinRating(shown) && (game.r ?? 0) < shown.minRating) {
+        continue
+      }
       for (const name of new Set(game.c.length ? game.c : ['Sem categoria'])) {
-        if (!groups.has(name)) groups.set(name, [])
+        if (!groups.has(name)) {
+          groups.set(name, [])
+        }
         groups.get(name)!.push(game)
       }
     }
@@ -101,7 +121,9 @@ function StockDotPlot({ rows, min, max, lib }: { rows: Game[]; min: number; max:
   )
 
   useEffect(() => {
-    if (!width || !svgRef.current) return
+    if (!width || !svgRef.current) {
+      return
+    }
     const height = HEAD + data.length * ROW
     const svg = d3.select(svgRef.current).attr('viewBox', `0 0 ${width} ${height}`).attr('height', height)
     const t = transition(svg, 400)
@@ -130,9 +152,9 @@ function StockDotPlot({ rows, min, max, lib }: { rows: Game[]; min: number; max:
         g.append('text').attr('x', 9)
         return g
       })
-      .attr('transform', (_, i) => `translate(${4 + i * 110},0)`)
-      .call((g) => g.select('circle').attr('class', (d) => `dp-dot ${d.cls}`))
-      .call((g) => g.select('text').text((d) => d.label))
+        .attr('transform', (_, i) => `translate(${4 + i * 110},0)`)
+        .call((g) => g.select('circle').attr('class', (d) => `dp-dot ${d.cls}`))
+        .call((g) => g.select('text').text((d) => d.label))
 
     one(svg, 'g', 'axis dp-axis')
       .attr('transform', `translate(0,${HEAD - 8})`)
@@ -141,35 +163,35 @@ function StockDotPlot({ rows, min, max, lib }: { rows: Game[]; min: number; max:
       .call((g) => g.select('.domain').remove())
     one(svg, 'g', 'dp-grid')
       .selectAll<SVGLineElement, number>('line')
-      .data(logTicks)
-      .join('line')
-      .attr('y1', HEAD)
-      .attr('y2', height)
-      .transition(t)
-      .attr('x1', (v) => x(v))
-      .attr('x2', (v) => x(v))
+        .data(logTicks)
+        .join('line')
+          .attr('y1', HEAD)
+          .attr('y2', height)
+          .transition(t)
+          .attr('x1', (v) => x(v))
+          .attr('x2', (v) => x(v))
     one(svg, 'text', 'dp-rating-head').attr('x', nameW - 6).attr('y', HEAD - 14).attr('text-anchor', 'end').text('Nota')
     one(svg, 'line', 'dp-rule').attr('x1', 0).attr('x2', width).attr('y1', HEAD).attr('y2', HEAD)
 
     const row = one(svg, 'g', 'dp-rows')
       .selectAll<SVGGElement, StockRow>('g.dp-row')
-      .data(data, (d) => d.g.id)
-      .join((enter) => {
-        const g = enter
-          .append('g')
-          .attr('class', 'dp-row')
-          .attr('transform', (d) => `translate(0,${y(d.g.id)})`)
-          .style('opacity', 0)
-        g.append('rect').attr('class', 'dp-row-bg')
-        g.append('line').attr('class', 'dp-row-rule')
-        g.append('a').attr('class', 'dp-name').append('text')
-        g.append('text').attr('class', 'dp-rating').attr('text-anchor', 'end')
-        g.append('text').attr('class', 'dp-status')
-        g.append('line').attr('class', 'dp-line')
-        g.append('circle').attr('class', 'dp-dot owners').attr('r', 5)
-        g.append('circle').attr('class', 'dp-dot wishlist').attr('r', 5)
-        return g
-      })
+        .data(data, (d) => d.g.id)
+        .join((enter) => {
+          const g = enter
+            .append('g')
+            .attr('class', 'dp-row')
+            .attr('transform', (d) => `translate(0,${y(d.g.id)})`)
+            .style('opacity', 0)
+          g.append('rect').attr('class', 'dp-row-bg')
+          g.append('line').attr('class', 'dp-row-rule')
+          g.append('a').attr('class', 'dp-name').append('text')
+          g.append('text').attr('class', 'dp-rating').attr('text-anchor', 'end')
+          g.append('text').attr('class', 'dp-status')
+          g.append('line').attr('class', 'dp-line')
+          g.append('circle').attr('class', 'dp-dot owners').attr('r', 5)
+          g.append('circle').attr('class', 'dp-dot wishlist').attr('r', 5)
+          return g
+        })
     row.transition(t).style('opacity', 1).attr('transform', (d) => `translate(0,${y(d.g.id)})`)
 
     const mid = ROW / 2
@@ -177,43 +199,43 @@ function StockDotPlot({ rows, min, max, lib }: { rows: Game[]; min: number; max:
     row.select('line.dp-row-rule').attr('x2', width).attr('y1', ROW).attr('y2', ROW)
     row
       .select('a.dp-name')
-      .attr('href', (d) => gameUrl(d.g))
-      .select('text')
-      .attr('y', mid - 3)
-      .text((d) => clip(d.g.y ? `${d.g.n} (${d.g.y})` : d.g.n, nameW - RATING_W - 8, 7))
+        .attr('href', (d) => gameUrl(d.g))
+        .select('text')
+          .attr('y', mid - 3)
+          .text((d) => clip(d.g.y ? `${d.g.n} (${d.g.y})` : d.g.n, nameW - RATING_W - 8, 7))
     // the BGG rating at the end of the name column: quality next to the demand on the right
     row
       .select('text.dp-rating')
-      .attr('x', nameW - 6)
-      .attr('y', mid - 3)
-      .text((d) => (d.g.r ? fmtNum(d.g.r) : '—'))
+        .attr('x', nameW - 6)
+        .attr('y', mid - 3)
+        .text((d) => (d.g.r ? fmtNum(d.g.r) : '—'))
     row
       .select('text.dp-status')
-      .attr('y', mid + 13)
-      .text((d) => d.status)
+        .attr('y', mid + 13)
+        .text((d) => d.status)
 
     const xo = (d: StockRow) => x(d.g.owners || 1)
     const xw = (d: StockRow) => x(d.g.wishlist || 1)
     row
       .select('line.dp-line')
-      .attr('y1', mid)
-      .attr('y2', mid)
-      .style('display', (d) => (d.g.owners != null && d.g.wishlist != null ? null : 'none'))
-      .transition(t)
-      .attr('x1', (d) => Math.min(xo(d), xw(d)))
-      .attr('x2', (d) => Math.max(xo(d), xw(d)))
+        .attr('y1', mid)
+        .attr('y2', mid)
+        .style('display', (d) => (d.g.owners != null && d.g.wishlist != null ? null : 'none'))
+        .transition(t)
+        .attr('x1', (d) => Math.min(xo(d), xw(d)))
+        .attr('x2', (d) => Math.max(xo(d), xw(d)))
     row
       .select('circle.owners')
-      .attr('cy', mid)
-      .style('display', (d) => (d.g.owners != null ? null : 'none'))
-      .transition(t)
-      .attr('cx', xo)
+        .attr('cy', mid)
+        .style('display', (d) => (d.g.owners != null ? null : 'none'))
+        .transition(t)
+        .attr('cx', xo)
     row
       .select('circle.wishlist')
-      .attr('cy', mid)
-      .style('display', (d) => (d.g.wishlist != null ? null : 'none'))
-      .transition(t)
-      .attr('cx', xw)
+        .attr('cy', mid)
+        .style('display', (d) => (d.g.wishlist != null ? null : 'none'))
+        .transition(t)
+        .attr('cx', xw)
 
     const value = (v: number | null) => (v == null ? 'sem dados' : fmtInt(v))
     row

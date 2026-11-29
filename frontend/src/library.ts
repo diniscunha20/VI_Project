@@ -31,14 +31,17 @@ function loadSaved(): Library | null {
  * its collection is kept and gains the games those events use (while there's room on the shelf).
  */
 function withSeedEvents(lib: Library): Library {
-  if ((lib.seed ?? 0) >= SEED_VERSION) return lib
+  if ((lib.seed ?? 0) >= SEED_VERSION) {
+    return lib
+  }
   const owned = [...lib.owned]
   const have = new Set(owned)
   const events = seed.events as LudoEvent[]
-  for (const id of events.flatMap((e) => [...e.gameIds, ...(e.program?.tables.flatMap((t) => t.gameIds) ?? [])]))
+  for (const id of events.flatMap((e) => [...e.gameIds, ...(e.program?.tables.flatMap((t) => t.gameIds) ?? [])])) {
     if (!have.has(id) && owned.length < CAPACITY) {
-      have.add(id)
-      owned.push(id)
+    have.add(id)
+    owned.push(id)
+  }
     }
   const keep = (ids: number[]) => ids.filter((id) => have.has(id))
   const next: Library = {
@@ -96,7 +99,9 @@ export function useLibrary(games: Game[] | null) {
   )
 
   const update = (fn: (l: Library) => Library) => {
-    if (!lib) return
+    if (!lib) {
+      return
+    }
     const next = fn(lib)
     save(next)
     setSaved(next)
@@ -137,9 +142,13 @@ export function useLibrary(games: Game[] | null) {
       update((l) => ({
         ...l,
         events: l.events.map((e) => {
-          if (e.id !== id) return e
+          if (e.id !== id) {
+            return e
+          }
           const next = { ...e, ...patch }
-          if (patch.duration == null || patch.duration === eventDuration(e)) return next
+          if (patch.duration == null || patch.duration === eventDuration(e)) {
+            return next
+          }
           const f = eventFilters(e)
           const follow = f.maxDuration === durationLimit(eventDuration(e)) || f.maxDuration > durationLimit(patch.duration)
           return follow ? { ...next, filters: { ...f, maxDuration: durationLimit(patch.duration) } } : next

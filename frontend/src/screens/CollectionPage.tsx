@@ -44,7 +44,11 @@ export function CollectionPage({ games, lib }: { games: Game[]; lib: LibraryApi 
 
   const eventsOf = useMemo(() => {
     const m = new Map<number, string[]>()
-    for (const e of lib.events) for (const id of e.gameIds) m.set(id, [...(m.get(id) ?? []), e.name])
+    for (const e of lib.events) {
+      for (const id of e.gameIds) {
+        m.set(id, [...(m.get(id) ?? []), e.name])
+      }
+    }
     return m
   }, [lib.events])
 
@@ -187,7 +191,9 @@ export function CollectionPage({ games, lib }: { games: Game[]; lib: LibraryApi 
                     className="btn btn-small btn-quiet"
                     onClick={() => {
                       const evs = eventsOf.get(g.id)
-                      if (!evs || confirm(`Retirar “${g.n}” da coleção? Também sai de: ${evs.join(', ')}.`)) lib.removeGame(g.id)
+                      if (!evs || confirm(`Retirar “${g.n}” da coleção? Também sai de: ${evs.join(', ')}.`)) {
+                        lib.removeGame(g.id)
+                      }
                     }}
                   >
                     Retirar

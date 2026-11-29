@@ -155,7 +155,9 @@ function NewEventForm({ canCancel, onCancel, onCreate }: { canCancel: boolean; o
       className="panel new-event"
       onSubmit={(e) => {
         e.preventDefault()
-        if (!name.trim()) return
+        if (!name.trim()) {
+          return
+        }
         onCreate({ name: name.trim(), date: date || undefined, start: parseClock(start), duration: Number(duration), people: Number(people) || undefined, age })
       }}
     >
@@ -232,6 +234,10 @@ function DetailInput({ label, value, onSave, ...input }: { label: string; value:
 
 type EventTab = 'prepare' | 'list' | 'program'
 
+/**
+ * One event: its details and limits, and the three tabs — Preparar (linked charts), Lista (table) and
+ * Programa (tables over the evening). Every change is saved to the event through lib.
+ */
 function EventEditor({ lib, eventId, view, setView, onlyEvent = false }: {
   lib: LibraryApi
   eventId: string
@@ -263,7 +269,11 @@ function EventEditor({ lib, eventId, view, setView, onlyEvent = false }: {
   // BGG themes present in the collection, most common first — a helper to find games, not a rule
   const themes = useMemo(() => {
     const n = new Map<string, number>()
-    for (const g of lib.owned) for (const c of g.c) n.set(c, (n.get(c) ?? 0) + 1)
+    for (const g of lib.owned) {
+      for (const c of g.c) {
+        n.set(c, (n.get(c) ?? 0) + 1)
+      }
+    }
     return [...n].sort((a, b) => b[1] - a[1])
   }, [lib.owned])
 
@@ -289,8 +299,11 @@ function EventEditor({ lib, eventId, view, setView, onlyEvent = false }: {
 
   const rename = () => {
     const n = name.trim()
-    if (n && n !== ev.name) lib.updateEvent(ev.id, { name: n })
-    else setName(ev.name)
+    if (n && n !== ev.name) {
+      lib.updateEvent(ev.id, { name: n })
+    } else {
+      setName(ev.name)
+    }
   }
 
   return (

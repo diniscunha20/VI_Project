@@ -6,15 +6,20 @@ function pageList(page: number, pages: number): (number | null)[] {
   const keep = new Set([0, pages - 1, page - 1, page, page + 1])
   const out: (number | null)[] = []
   for (let p = 0; p < pages; p++) {
-    if (keep.has(p)) out.push(p)
-    else if (out[out.length - 1] !== null) out.push(null)
+    if (keep.has(p)) {
+      out.push(p)
+    } else if (out[out.length - 1] !== null) {
+      out.push(null)
+    }
   }
   return out
 }
 
 export function Pagination({ pager, unit = 'jogos' }: { pager: Pager; unit?: string }) {
   const { page, pages, start, size, total, setPage } = pager
-  if (total === 0) return null
+  if (total === 0) {
+    return null
+  }
   return (
     <nav className="pager" aria-label="Paginação">
       <span className="muted">

@@ -8,7 +8,9 @@ export function Meter({ value, max, height, className }: { value: number; max: n
   const svgRef = useRef<SVGSVGElement>(null)
 
   useEffect(() => {
-    if (!width || !svgRef.current) return
+    if (!width || !svgRef.current) {
+      return
+    }
     const svg = d3.select(svgRef.current).attr('viewBox', `0 0 ${width} ${height}`).attr('height', height)
     const x = d3.scaleLinear().domain([0, max]).range([0, width]).clamp(true)
     const r = height / 2

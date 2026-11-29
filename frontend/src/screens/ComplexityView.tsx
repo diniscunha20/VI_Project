@@ -59,12 +59,14 @@ export function ComplexityView({
           return { g, state, fit: state === 'fit', w: g.w!, r: g.r! }
         })
         // grey first, then pale, so the orange games sit on top
-        .sort((a, b) => DRAW_ORDER[a.state] - DRAW_ORDER[b.state] || a.r - b.r),
+          .sort((a, b) => DRAW_ORDER[a.state] - DRAW_ORDER[b.state] || a.r - b.r),
     [games, filters],
   )
 
   useEffect(() => {
-    if (!width) return
+    if (!width) {
+      return
+    }
     const w = width - M.left - M.right
     const h = HEIGHT - M.top - M.bottom
     const [lo = 5, hi = 8] = d3.extent(pts, (p) => p.r)
@@ -133,28 +135,28 @@ export function ComplexityView({
     one(root, 'g', 'plot')
       .attr('clip-path', 'url(#scatter-clip)')
       .selectAll<SVGCircleElement, Pt>('circle.pt')
-      .data(pts, (p) => p.g.id)
-      .join(
-        (enter) =>
-          enter
-            .append('circle')
-            .attr('class', 'pt')
-            .attr('r', SIZE / 2)
-            .attr('cx', px)
-            .attr('cy', py)
-            .style('opacity', 0)
-            .call((e) => e.transition(t).style('opacity', 1)),
-        (update) => update,
-        (exit) => exit.transition(t).style('opacity', 0).remove(),
-      )
-      .attr('class', (p) => `pt ${p.state}`)
-      .classed('in-event', (p) => eventIds.has(p.g.id))
-      .classed('pinned', (p) => pickedIds.has(p.g.id))
-      .classed('dim', (p) => !!highlight && !highlight.has(p.g.id))
-      .order()
-      .transition(t)
-      .attr('cx', px)
-      .attr('cy', py)
+        .data(pts, (p) => p.g.id)
+        .join(
+          (enter) =>
+            enter
+              .append('circle')
+              .attr('class', 'pt')
+              .attr('r', SIZE / 2)
+              .attr('cx', px)
+              .attr('cy', py)
+              .style('opacity', 0)
+              .call((e) => e.transition(t).style('opacity', 1)),
+          (update) => update,
+          (exit) => exit.transition(t).style('opacity', 0).remove(),
+        )
+          .attr('class', (p) => `pt ${p.state}`)
+          .classed('in-event', (p) => eventIds.has(p.g.id))
+          .classed('pinned', (p) => pickedIds.has(p.g.id))
+          .classed('dim', (p) => !!highlight && !highlight.has(p.g.id))
+          .order()
+          .transition(t)
+          .attr('cx', px)
+          .attr('cy', py)
 
     // direct labels for the picked games first, then the best-rated ones, placed to avoid overlaps
     const byRating = [...visible].sort((a, b) => b.r - a.r)
@@ -168,20 +170,24 @@ export function ComplexityView({
     )
     root
       .selectAll<SVGTextElement, LabelOut>('text.pt-label')
-      .data(labels, (l) => l.id)
-      .join('text')
-      .attr('class', (l) => `pt-label${l.fit ? ' fit' : ''}`)
-      .attr('text-anchor', (l) => l.anchor)
-      .attr('x', (l) => l.x)
-      .attr('y', (l) => l.y)
-      .text((l) => l.text)
+        .data(labels, (l) => l.id)
+        .join('text')
+          .attr('class', (l) => `pt-label${l.fit ? ' fit' : ''}`)
+          .attr('text-anchor', (l) => l.anchor)
+          .attr('x', (l) => l.x)
+          .attr('y', (l) => l.y)
+          .text((l) => l.text)
 
     const ring = one(root, 'circle', 'hover-ring').attr('r', SIZE / 2 + 3).style('display', 'none')
 
     // interaction: brush to zoom, nearest-point hover/click via Delaunay
+    // Nearest-point lookup with delaunay.find, from: https://d3js.org/d3-delaunay/delaunay#delaunay_find
+    // (modified: ignores points more than 18 px away, so clicks on empty space do nothing)
     const delaunay = d3.Delaunay.from(visible, (p) => x(p.w), (p) => y(p.r))
     const nearest = (ev: Event) => {
-      if (!visible.length) return null
+      if (!visible.length) {
+        return null
+      }
       const [mx, my] = d3.pointer(ev, root.node())
       const p = visible[delaunay.find(mx, my)]
       return Math.hypot(x(p.w) - mx, y(p.r) - my) <= 18 ? p : null
@@ -195,17 +201,23 @@ export function ComplexityView({
         [w, h],
       ])
       .on('end', (ev: d3.D3BrushEvent<null>) => {
-        if (!ev.sourceEvent) return
+        if (!ev.sourceEvent) {
+          return
+        }
         const s = ev.selection as [[number, number], [number, number]] | null
         if (!s) {
           const p = nearest(ev.sourceEvent)
-          if (p) onPick(p.g)
+          if (p) {
+            onPick(p.g)
+          }
           return
         }
         brushG.call(brush.move, null)
         const [[x0, y0], [x1, y1]] = s
         // a drag selects (filter): the region goes to the shared selection; zoom is the "Aproximar" button
-        if (x1 - x0 >= 6 && y1 - y0 >= 6) onRegion?.({ w: [x.invert(x0), x.invert(x1)], r: [y.invert(y1), y.invert(y0)] })
+        if (x1 - x0 >= 6 && y1 - y0 >= 6) {
+          onRegion?.({ w: [x.invert(x0), x.invert(x1)], r: [y.invert(y1), y.invert(y0)] })
+        }
       })
 
     // the selected region stays drawn after the drag
@@ -227,7 +239,9 @@ export function ComplexityView({
       .call(brush)
       .on('mousemove.tip', (ev: MouseEvent) => {
         const p = nearest(ev)
-        if (!p) return hide()
+        if (!p) {
+          return hide()
+        }
         const g = p.g
         ring.style('display', null).attr('cx', px(p)).attr('cy', py(p))
         brushG.style('cursor', 'pointer')
@@ -335,7 +349,9 @@ function placeLabels(items: LabelIn[], points: number[][], w: number, h: number)
     const ok = slots
       .filter(({ box: b }) => b.x0 >= 0 && b.x1 <= w && b.y0 >= 0 && b.y1 <= h && !overlaps(b))
       .sort((a, b) => pointsInside(a.box) - pointsInside(b.box))[0]
-    if (!ok) continue
+    if (!ok) {
+      continue
+    }
     boxes.push(ok.box, { x0: cx - SIZE / 2, y0: cy - SIZE / 2, x1: cx + SIZE / 2, y1: cy + SIZE / 2 })
     out.push({ ...it, x: ok.x, y: ok.y, anchor: ok.anchor })
   }

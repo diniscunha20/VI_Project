@@ -3,6 +3,11 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { clip, esc, hideTip, one, showTip, transition, useWidth } from '../chart'
 import { clock, eventDuration, eventStart, fmtInt, gameUrl, type EventProgram, type Game, type LudoEvent } from '../data'
 
+/**
+ * Programa tab: the event's tables on a timeline (one row per table, games in sequence) and,
+ * for the selected table, the games that still fit its seats and remaining time.
+ * event: the event being run; owned: the collection; save: stores the updated tables.
+ */
 export function ProgramEditor({ event, owned, save }: {
   event: LudoEvent
   owned: Game[]
@@ -61,7 +66,9 @@ export function ProgramEditor({ event, owned, save }: {
         e.preventDefault()
         const id = crypto.randomUUID()
         let n = tables.length + 1
-        while (tables.some(t => t.name === 'Mesa ' + n)) n++
+        while (tables.some(t => t.name === 'Mesa ' + n)) {
+          n++
+        }
         save({ ...program, tables: [...tables, { id, name: 'Mesa ' + n, seats: Number(seats), gameIds: [] }] })
         setActiveId(id)
       }}>
@@ -80,7 +87,9 @@ export function ProgramEditor({ event, owned, save }: {
       />
       <div className="program-details">
         <section><div className="panel-head"><h3>{active.name} · Ordem dos jogos</h3><button className="btn btn-small" onClick={() => {
-          if (!active.gameIds.length || confirm('Remover ' + active.name + ' e as suas partidas?')) save({ ...program, tables: tables.filter(t => t.id !== active.id) })
+          if (!active.gameIds.length || confirm('Remover ' + active.name + ' e as suas partidas?')) {
+            save({ ...program, tables: tables.filter(t => t.id !== active.id) })
+          }
         }}>Remover mesa</button></div>
           {!active.gameIds.length && <p className="sub">Ainda sem partidas.</p>}
           {active.gameIds.map((id, i) => {
@@ -141,7 +150,9 @@ function ProgramTimeline({ tables, start, end, byId, activeId, onSelect }: {
   })
 
   useEffect(() => {
-    if (!measured || !svgRef.current) return
+    if (!measured || !svgRef.current) {
+      return
+    }
     const width = Math.max(measured, MIN_W)
     const height = HEAD + tables.length * ROW
     const svg = d3.select(svgRef.current).attr('width', width).attr('height', height)
@@ -168,12 +179,12 @@ function ProgramTimeline({ tables, start, end, byId, activeId, onSelect }: {
       )
     one(svg, 'g', 'pt-grid')
       .selectAll<SVGLineElement, Date>('line')
-      .data(tickValues)
-      .join('line')
-      .attr('x1', (d) => x(d))
-      .attr('x2', (d) => x(d))
-      .attr('y1', HEAD)
-      .attr('y2', height)
+        .data(tickValues)
+        .join('line')
+          .attr('x1', (d) => x(d))
+          .attr('x2', (d) => x(d))
+          .attr('y1', HEAD)
+          .attr('y2', height)
     one(svg, 'text', 'pt-head').attr('x', 0).attr('y', HEAD - 8).text('Mesas')
 
     // blocks: each game from its start to its end, then the free time left on that table
@@ -191,26 +202,26 @@ function ProgramTimeline({ tables, start, end, byId, activeId, onSelect }: {
     // rows: label + track background; the whole row selects the table
     const row = one(svg, 'g', 'pt-rows')
       .selectAll<SVGGElement, Table>('g.pt-row')
-      .data(tables, (tb) => tb.id)
-      .join((enter) => {
-        const g = enter.append('g').attr('class', 'pt-row').attr('tabindex', 0).attr('role', 'button')
-        g.append('rect').attr('class', 'pt-row-bg')
-        g.append('text').attr('class', 'pt-name')
-        g.append('text').attr('class', 'pt-seats')
-        g.append('rect').attr('class', 'pt-track')
-        return g
-      })
-      .attr('transform', (tb) => `translate(0,${y(tb.id)})`)
-      .attr('aria-label', (tb) => `${tb.name}, ${tb.seats} lugares`)
-      .attr('aria-pressed', (tb) => String(tb.id === activeId))
-      .classed('is-active', (tb) => tb.id === activeId)
-      .on('click', (_, tb) => select.current(tb.id))
-      .on('keydown', (ev: KeyboardEvent, tb) => {
-        if (ev.key === 'Enter' || ev.key === ' ') {
-          ev.preventDefault()
-          select.current(tb.id)
-        }
-      })
+        .data(tables, (tb) => tb.id)
+        .join((enter) => {
+          const g = enter.append('g').attr('class', 'pt-row').attr('tabindex', 0).attr('role', 'button')
+          g.append('rect').attr('class', 'pt-row-bg')
+          g.append('text').attr('class', 'pt-name')
+          g.append('text').attr('class', 'pt-seats')
+          g.append('rect').attr('class', 'pt-track')
+          return g
+        })
+          .attr('transform', (tb) => `translate(0,${y(tb.id)})`)
+          .attr('aria-label', (tb) => `${tb.name}, ${tb.seats} lugares`)
+          .attr('aria-pressed', (tb) => String(tb.id === activeId))
+          .classed('is-active', (tb) => tb.id === activeId)
+          .on('click', (_, tb) => select.current(tb.id))
+          .on('keydown', (ev: KeyboardEvent, tb) => {
+            if (ev.key === 'Enter' || ev.key === ' ') {
+              ev.preventDefault()
+              select.current(tb.id)
+            }
+          })
     const bh = y.bandwidth()
     row.select('rect.pt-row-bg').attr('x', -4).attr('y', -4).attr('width', width + 4).attr('height', bh + 8).attr('rx', 4)
     row.select('text.pt-name').attr('y', bh / 2 - 2).text((tb) => tb.name)
@@ -221,40 +232,40 @@ function ProgramTimeline({ tables, start, end, byId, activeId, onSelect }: {
     svg.select('g.pt-grid').raise()
     const block = one(svg, 'g', 'pt-blocks').raise()
       .selectAll<SVGGElement, Block>('g.pt-block')
-      .data(blocks, (b) => b.key)
-      .join((enter) => {
-        const g = enter.append('g').attr('class', 'pt-block').style('opacity', 0)
-        g.append('rect')
-        g.append('text')
-        return g
-      })
-      .classed('free', (b) => b.free)
-      .on('click', (_, b) => select.current(b.table.id))
-      .on('mousemove', (ev: MouseEvent, b) =>
-        showTip(
-          tipRef.current!,
-          wrapRef.current!,
-          ev,
-          b.free
-            ? `<div class="tip-title">${esc(b.table.name)} · tempo livre</div><div class="tip-row"><span>${clock(new Date(b.from * MS))} – ${clock(new Date(b.to * MS))}</span><b>${b.to - b.from} min</b></div>`
-            : `<div class="tip-title">${esc(b.name)}</div><div class="tip-row"><span>${esc(b.table.name)} · ${clock(new Date(b.from * MS))} – ${clock(new Date(b.to * MS))}</span><b>${b.to - b.from} min</b></div>`,
-        ),
-      )
-      .on('mouseleave', () => hideTip(tipRef.current))
+        .data(blocks, (b) => b.key)
+        .join((enter) => {
+          const g = enter.append('g').attr('class', 'pt-block').style('opacity', 0)
+          g.append('rect')
+          g.append('text')
+          return g
+        })
+          .classed('free', (b) => b.free)
+          .on('click', (_, b) => select.current(b.table.id))
+          .on('mousemove', (ev: MouseEvent, b) =>
+            showTip(
+              tipRef.current!,
+              wrapRef.current!,
+              ev,
+              b.free
+                ? `<div class="tip-title">${esc(b.table.name)} · tempo livre</div><div class="tip-row"><span>${clock(new Date(b.from * MS))} – ${clock(new Date(b.to * MS))}</span><b>${b.to - b.from} min</b></div>`
+                : `<div class="tip-title">${esc(b.name)}</div><div class="tip-row"><span>${esc(b.table.name)} · ${clock(new Date(b.from * MS))} – ${clock(new Date(b.to * MS))}</span><b>${b.to - b.from} min</b></div>`,
+            ),
+          )
+          .on('mouseleave', () => hideTip(tipRef.current))
     block.transition(t).style('opacity', 1)
     block
       .select('rect')
-      .attr('rx', 4)
-      .attr('y', (b) => y(b.table.id)! + 1)
-      .attr('height', bh - 2)
-      .transition(t)
-      .attr('x', (b) => at(b.from) + 1)
-      .attr('width', (b) => Math.max(0, at(Math.min(b.to, end)) - at(b.from) - 2))
+        .attr('rx', 4)
+        .attr('y', (b) => y(b.table.id)! + 1)
+        .attr('height', bh - 2)
+        .transition(t)
+        .attr('x', (b) => at(b.from) + 1)
+        .attr('width', (b) => Math.max(0, at(Math.min(b.to, end)) - at(b.from) - 2))
     block
       .select('text')
-      .attr('y', (b) => y(b.table.id)! + bh / 2 + 4)
-      .attr('x', (b) => at(b.from) + 8)
-      .text((b) => clip(b.free ? `+ ${b.to - b.from} min livres` : b.name, at(Math.min(b.to, end)) - at(b.from) - 14, 6.4))
+        .attr('y', (b) => y(b.table.id)! + bh / 2 + 4)
+        .attr('x', (b) => at(b.from) + 8)
+        .text((b) => clip(b.free ? `+ ${b.to - b.from} min livres` : b.name, at(Math.min(b.to, end)) - at(b.from) - 14, 6.4))
   }, [measured, tables, start, end, byId, activeId, wrapRef])
 
   return (

@@ -47,9 +47,12 @@ export function useChartSelection({ pool, byId, counted }: { pool: Game[]; byId:
 
   // what the Seleção panel lists
   const picked = useMemo((): { title: string; games: Game[] } | null => {
-    if (!sel) return null
-    if (sel.kind === 'bin')
+    if (!sel) {
+      return null
+    }
+    if (sel.kind === 'bin') {
       return { title: `Jogos de ${binLabel(sel.bin)} min`, games: pool.filter((g) => g.t && g.t > 0 && durationBin(g) === sel.bin).sort(byRating) }
+    }
     if (sel.kind === 'region') {
       const { w, r } = sel.region
       return {
@@ -57,11 +60,12 @@ export function useChartSelection({ pool, byId, counted }: { pool: Game[]; byId:
         games: pool.filter((g) => inRegion(g, sel.region)).sort(byRating),
       }
     }
-    if (sel.kind === 'count')
+    if (sel.kind === 'count') {
       return {
-        title: `Bons para ${fmtPlayerCount(sel.c)} ${sel.c === 1 ? 'jogador' : 'jogadores'}`,
-        // best at that count first, then recommended; then rating
-        games: counted.filter((g) => (pollLevel(g, sel.c) ?? 0) >= 1).sort((a, b) => (pollLevel(b, sel.c) ?? 0) - (pollLevel(a, sel.c) ?? 0) || byRating(a, b)),
+      title: `Bons para ${fmtPlayerCount(sel.c)} ${sel.c === 1 ? 'jogador' : 'jogadores'}`,
+      // best at that count first, then recommended; then rating
+      games: counted.filter((g) => (pollLevel(g, sel.c) ?? 0) >= 1).sort((a, b) => (pollLevel(b, sel.c) ?? 0) - (pollLevel(a, sel.c) ?? 0) || byRating(a, b)),
+    }
       }
     return pickedGames.length ? { title: pickedGames.length === 1 ? '1 jogo selecionado' : `${pickedGames.length} jogos selecionados`, games: pickedGames } : null
   }, [sel, pool, counted, pickedGames])

@@ -18,5 +18,9 @@ export default defineConfig([
     languageOptions: {
       globals: globals.browser,
     },
+    rules: {
+      // UA InfoVis code style guide: if/else/for/while always with braces
+      curly: ['error', 'all'],
+    },
   },
 ])

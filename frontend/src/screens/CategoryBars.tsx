@@ -37,7 +37,9 @@ export function CategoryBars({ rows, candidates, selected, onSelect }: {
   }, [rows, sort])
 
   useEffect(() => {
-    if (!width || !svgRef.current) return
+    if (!width || !svgRef.current) {
+      return
+    }
     const height = shown.length * ROW + AXIS
     const svg = d3.select(svgRef.current).attr('viewBox', `0 0 ${width} ${height}`).attr('height', height)
     const t = transition(svg, 400)
@@ -49,59 +51,59 @@ export function CategoryBars({ rows, candidates, selected, onSelect }: {
     const ticks = x.ticks(5)
     const tk = one(svg, 'g', 'cb-axis')
       .selectAll<SVGGElement, number>('g')
-      .data(ticks, (d) => d)
-      .join((enter) => {
-        const g = enter.append('g')
-        g.append('line').attr('class', 'cb-grid')
-        g.append('text').attr('class', 'cb-tick').attr('text-anchor', 'middle')
-        return g
-      })
-      .attr('transform', (d) => `translate(${x(d)},0)`)
+        .data(ticks, (d) => d)
+        .join((enter) => {
+          const g = enter.append('g')
+          g.append('line').attr('class', 'cb-grid')
+          g.append('text').attr('class', 'cb-tick').attr('text-anchor', 'middle')
+          return g
+        })
+          .attr('transform', (d) => `translate(${x(d)},0)`)
     tk.select('line').attr('y1', 0).attr('y2', height - AXIS)
     tk.select('text').attr('y', height - 6).text((d) => fmtInt(d))
 
     const row = one(svg, 'g', 'cb-rows')
       .selectAll<SVGGElement, CategoryRow>('g.cb-row')
-      .data(shown, (r) => r.name)
-      .join((enter) => {
-        const g = enter.append('g').attr('class', 'cb-row').attr('transform', (_, i) => `translate(0,${y(i)})`)
-        g.append('rect').attr('class', 'cb-bg')
-        g.append('text').attr('class', 'cb-name')
-        g.append('rect').attr('class', 'cb-bar').attr('x', LABEL_W).attr('width', 0)
-        g.append('line').attr('class', 'cb-ref').attr('x1', LABEL_W).attr('x2', LABEL_W) // grows from the axis start
-        g.append('text').attr('class', 'cb-val')
-        return g
-      })
-      .classed('short', (r) => r.owned < SHORT * r.expected)
-      .classed('is-selected', (r) => r.name === selected)
+        .data(shown, (r) => r.name)
+        .join((enter) => {
+          const g = enter.append('g').attr('class', 'cb-row').attr('transform', (_, i) => `translate(0,${y(i)})`)
+          g.append('rect').attr('class', 'cb-bg')
+          g.append('text').attr('class', 'cb-name')
+          g.append('rect').attr('class', 'cb-bar').attr('x', LABEL_W).attr('width', 0)
+          g.append('line').attr('class', 'cb-ref').attr('x1', LABEL_W).attr('x2', LABEL_W) // grows from the axis start
+          g.append('text').attr('class', 'cb-val')
+          return g
+        })
+          .classed('short', (r) => r.owned < SHORT * r.expected)
+          .classed('is-selected', (r) => r.name === selected)
     row.transition(t).attr('transform', (_, i) => `translate(0,${y(i)})`)
     row.select('rect.cb-bg').attr('x', 0).attr('width', width).attr('height', ROW)
     row
       .select('text.cb-name')
-      .attr('x', LABEL_W - 10)
-      .attr('y', ROW / 2 + 4)
-      .attr('text-anchor', 'end')
-      .text((r) => clip(r.name, LABEL_W - 16, 6.4))
+        .attr('x', LABEL_W - 10)
+        .attr('y', ROW / 2 + 4)
+        .attr('text-anchor', 'end')
+        .text((r) => clip(r.name, LABEL_W - 16, 6.4))
     row
       .select('rect.cb-bar')
-      .attr('y', 5)
-      .attr('height', ROW - 10)
-      .attr('rx', 2)
-      .transition(t)
-      .attr('width', (r) => Math.max(0, x(r.owned) - LABEL_W))
+        .attr('y', 5)
+        .attr('height', ROW - 10)
+        .attr('rx', 2)
+        .transition(t)
+        .attr('width', (r) => Math.max(0, x(r.owned) - LABEL_W))
     row
       .select('line.cb-ref')
-      .attr('y1', 2)
-      .attr('y2', ROW - 2)
-      .transition(t)
-      .attr('x1', (r) => x(r.expected))
-      .attr('x2', (r) => x(r.expected))
+        .attr('y1', 2)
+        .attr('y2', ROW - 2)
+        .transition(t)
+        .attr('x1', (r) => x(r.expected))
+        .attr('x2', (r) => x(r.expected))
     // "12 / 18": owned / reference, outside the bars on the right
     row
       .select('text.cb-val')
-      .attr('x', width - VALUE_W + 10)
-      .attr('y', ROW / 2 + 4)
-      .text((r) => `${fmtInt(r.owned)} / ${fmtInt(Math.round(r.expected))}`)
+        .attr('x', width - VALUE_W + 10)
+        .attr('y', ROW / 2 + 4)
+        .text((r) => `${fmtInt(r.owned)} / ${fmtInt(Math.round(r.expected))}`)
 
     row
       .on('mousemove', (ev: MouseEvent, r) =>

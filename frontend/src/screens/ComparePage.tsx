@@ -21,8 +21,12 @@ export function ComparePage({ games, lib, refId, withIds }: { games: Game[]; lib
   const byId = useMemo(() => new Map(games.map((g) => [g.id, g])), [games])
   // the games beside the reference: the URL's list once Carlos changed it, else the most similar ones
   const others = useMemo(() => {
-    if (!ref) return []
-    if (withIds) return withIds.map((id) => byId.get(id)).filter((g): g is Game => !!g && g.id !== ref.id).slice(0, MAX_OTHERS)
+    if (!ref) {
+      return []
+    }
+    if (withIds) {
+      return withIds.map((id) => byId.get(id)).filter((g): g is Game => !!g && g.id !== ref.id).slice(0, MAX_OTHERS)
+    }
     return similarGames(ref, games, MAX_OTHERS).map((s) => s.other)
   }, [ref, games, withIds, byId])
 
@@ -131,25 +135,27 @@ function AddCard({ games, refGame, exclude, ownedIds, onAdd }: {
   const shown = useMemo(() => new Set(exclude.map((g) => g.id)), [exclude])
   const list = useMemo(() => {
     const t = norm(q.trim())
-    if (t.length >= 2)
+    if (t.length >= 2) {
       return games
         .filter((g) => !shown.has(g.id) && norm(g.n).includes(t))
         .sort((a, b) => b.v - a.v)
         .slice(0, ADD_LIST)
         .map((g) => ({ g, pct: similarityPct(refGame, g) }))
+    }
     return similarGames(refGame, games, ADD_LIST + shown.size)
       .filter((s) => !shown.has(s.other.id))
       .slice(0, ADD_LIST)
       .map((s) => ({ g: s.other, pct: Math.round((100 * s.score) / MAX_SIMILARITY) }))
   }, [games, refGame, q, shown])
 
-  if (!open)
+  if (!open) {
     return (
-      <button type="button" className="compare-card add-card" onClick={() => setOpen(true)}>
-        <span className="add-plus">+</span>
-        Adicionar jogo
-      </button>
-    )
+    <button type="button" className="compare-card add-card" onClick={() => setOpen(true)}>
+      <span className="add-plus">+</span>
+      Adicionar jogo
+    </button>
+  )
+  }
   return (
     <div className="compare-card add-card is-open">
       <div className="add-head">
@@ -202,7 +208,9 @@ function GamePicker({ games, onPick, placeholder }: { games: Game[]; onPick: (g:
   const [open, setOpen] = useState(false)
   const matches = useMemo(() => {
     const t = norm(q.trim())
-    if (t.length < 2) return []
+    if (t.length < 2) {
+      return []
+    }
     return games
       .filter((g) => norm(g.n).includes(t))
       .sort((a, b) => b.v - a.v)
@@ -254,7 +262,9 @@ function CardChart({ game, refGame, isRef, scales }: { game: Game; refGame: Game
   const svgRef = useRef<SVGSVGElement>(null)
 
   useEffect(() => {
-    if (!width || !svgRef.current) return
+    if (!width || !svgRef.current) {
+      return
+    }
     const height = scales.length * METRIC_H + PLAYERS_H
     const svg = d3.select(svgRef.current).attr('width', width).attr('height', height)
     const t = transition(svg, 450)
@@ -262,35 +272,35 @@ function CardChart({ game, refGame, isRef, scales }: { game: Game; refGame: Game
     // metric bars
     const row = svg
       .selectAll<SVGGElement, Scale>('g.cmp-row')
-      .data(scales, (s) => s.key)
-      .join((enter) => {
-        const g = enter.append('g').attr('class', 'cmp-row')
-        g.append('text').attr('class', 'cmp-name').attr('y', 12)
-        g.append('text').attr('class', 'cmp-value').attr('y', 12).attr('text-anchor', 'end')
-        g.append('rect').attr('class', 'cmp-bg').attr('y', 20).attr('height', TRACK).attr('rx', TRACK / 2)
-        g.append('rect').attr('class', 'cmp-bar').attr('y', 20).attr('height', TRACK).attr('rx', TRACK / 2).attr('width', 0)
-        g.append('line').attr('class', 'cmp-tick').attr('y1', 15).attr('y2', 20 + TRACK + 5)
-        return g
-      })
-      .attr('transform', (_, i) => `translate(0,${i * METRIC_H})`)
+        .data(scales, (s) => s.key)
+        .join((enter) => {
+          const g = enter.append('g').attr('class', 'cmp-row')
+          g.append('text').attr('class', 'cmp-name').attr('y', 12)
+          g.append('text').attr('class', 'cmp-value').attr('y', 12).attr('text-anchor', 'end')
+          g.append('rect').attr('class', 'cmp-bg').attr('y', 20).attr('height', TRACK).attr('rx', TRACK / 2)
+          g.append('rect').attr('class', 'cmp-bar').attr('y', 20).attr('height', TRACK).attr('rx', TRACK / 2).attr('width', 0)
+          g.append('line').attr('class', 'cmp-tick').attr('y1', 15).attr('y2', 20 + TRACK + 5)
+          return g
+        })
+          .attr('transform', (_, i) => `translate(0,${i * METRIC_H})`)
     const x = (s: Scale) => d3.scaleLinear().domain([0, s.max]).range([0, width]).clamp(true)
     row.select('text.cmp-name').text((s) => s.label)
     row
       .select('text.cmp-value')
-      .attr('x', width)
-      .text((s) => (game[s.key] ? s.fmt(game[s.key]!) : '—'))
+        .attr('x', width)
+        .text((s) => (game[s.key] ? s.fmt(game[s.key]!) : '—'))
     row.select('rect.cmp-bg').attr('width', width)
     row
       .select('rect.cmp-bar')
-      .classed('is-ref', isRef)
-      .transition(t)
-      .attr('width', (s) => x(s)(game[s.key] ?? 0))
+        .classed('is-ref', isRef)
+        .transition(t)
+        .attr('width', (s) => x(s)(game[s.key] ?? 0))
     row
       .select('line.cmp-tick')
-      .style('display', (s) => (isRef || !refGame[s.key] ? 'none' : ''))
-      .transition(t)
-      .attr('x1', (s) => x(s)(refGame[s.key] ?? 0))
-      .attr('x2', (s) => x(s)(refGame[s.key] ?? 0))
+        .style('display', (s) => (isRef || !refGame[s.key] ? 'none' : ''))
+        .transition(t)
+        .attr('x1', (s) => x(s)(refGame[s.key] ?? 0))
+        .attr('x2', (s) => x(s)(refGame[s.key] ?? 0))
 
     // ideal player counts: markers on a 1–8+ track (band per count)
     const p = one(svg, 'g', 'cmp-players').attr('transform', `translate(0,${scales.length * METRIC_H + 8})`)
@@ -301,20 +311,20 @@ function CardChart({ game, refGame, isRef, scales }: { game: Game; refGame: Game
     p.selectAll<SVGRectElement, number>('rect.cmp-pill')
       .data(best, (c) => c as number)
       .join('rect')
-      .attr('class', `cmp-pill${isRef ? ' is-ref' : ''}`)
-      .attr('y', 21)
-      .attr('width', 9)
-      .attr('height', 18)
-      .attr('rx', 4)
-      .attr('x', (c) => px(c)! + px.bandwidth() / 2 - 4.5)
+        .attr('class', `cmp-pill${isRef ? ' is-ref' : ''}`)
+        .attr('y', 21)
+        .attr('width', 9)
+        .attr('height', 18)
+        .attr('rx', 4)
+        .attr('x', (c) => px(c)! + px.bandwidth() / 2 - 4.5)
     p.selectAll<SVGLineElement, number>('line.cmp-tick')
       .data(isRef ? [] : bestCounts(refGame), (c) => c as number)
       .join('line')
-      .attr('class', 'cmp-tick')
-      .attr('y1', 21)
-      .attr('y2', 39)
-      .attr('x1', (c) => px(c)! + px.bandwidth() / 2)
-      .attr('x2', (c) => px(c)! + px.bandwidth() / 2)
+        .attr('class', 'cmp-tick')
+        .attr('y1', 21)
+        .attr('y2', 39)
+        .attr('x1', (c) => px(c)! + px.bandwidth() / 2)
+        .attr('x2', (c) => px(c)! + px.bandwidth() / 2)
     one(p, 'text', 'cmp-axis cmp-axis-min').attr('x', 0).attr('y', PLAYERS_H - 10).text('1')
     one(p, 'text', 'cmp-axis cmp-axis-max').attr('x', width).attr('y', PLAYERS_H - 10).attr('text-anchor', 'end').text('8+')
   }, [width, game, refGame, isRef, scales])

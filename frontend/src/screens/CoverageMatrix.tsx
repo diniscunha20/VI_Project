@@ -38,14 +38,16 @@ export function CoverageMatrix({ owned }: { owned: Game[] }) {
         games: owned
           .filter((g) => (pollLevel(g, c) ?? -1) >= min && (limit === Infinity || (!!g.t && g.t <= limit)))
           // best at this count first, then rating
-          .sort((a, b) => (pollLevel(b, c) ?? 0) - (pollLevel(a, c) ?? 0) || (b.r ?? 0) - (a.r ?? 0)),
+            .sort((a, b) => (pollLevel(b, c) ?? 0) - (pollLevel(a, c) ?? 0) || (b.r ?? 0) - (a.r ?? 0)),
       })),
     )
   }, [owned, level])
   const sel = picked ? cells.find((d) => d.c === picked.c && d.li === picked.li) ?? null : null
 
   useEffect(() => {
-    if (!width || !svgRef.current) return
+    if (!width || !svgRef.current) {
+      return
+    }
     const height = M.top + PLAYER_COUNTS.length * CELL_H + M.bottom
     const svg = d3.select(svgRef.current).attr('viewBox', `0 0 ${width} ${height}`).attr('height', height)
     const x = d3.scaleBand<number>().domain(d3.range(LIMITS.length)).range([M.left, width - M.right]).paddingInner(0.06)
@@ -57,48 +59,48 @@ export function CoverageMatrix({ owned }: { owned: Game[] }) {
     one(svg, 'text', 'cov-axis-title').attr('x', M.left).attr('y', 12).text('tempo disponível (min)')
     svg
       .selectAll<SVGTextElement, number>('text.cov-col')
-      .data(d3.range(LIMITS.length))
-      .join('text')
-      .attr('class', 'cov-col')
-      .attr('x', (i) => x(i)! + x.bandwidth() / 2)
-      .attr('y', M.top - 8)
-      .attr('text-anchor', 'middle')
-      .text((i) => limitLabel(LIMITS[i]))
+        .data(d3.range(LIMITS.length))
+        .join('text')
+          .attr('class', 'cov-col')
+          .attr('x', (i) => x(i)! + x.bandwidth() / 2)
+          .attr('y', M.top - 8)
+          .attr('text-anchor', 'middle')
+          .text((i) => limitLabel(LIMITS[i]))
     svg
       .selectAll<SVGTextElement, number>('text.cov-row')
-      .data(PLAYER_COUNTS)
-      .join('text')
-      .attr('class', 'cov-row')
-      .attr('x', M.left - 10)
-      .attr('y', (c) => y(c)! + y.bandwidth() / 2 + 4)
-      .attr('text-anchor', 'end')
-      .text((c) => `${fmtPlayerCount(c)} ${c === 1 ? 'jogador' : 'jogadores'}`)
+        .data(PLAYER_COUNTS)
+        .join('text')
+          .attr('class', 'cov-row')
+          .attr('x', M.left - 10)
+          .attr('y', (c) => y(c)! + y.bandwidth() / 2 + 4)
+          .attr('text-anchor', 'end')
+          .text((c) => `${fmtPlayerCount(c)} ${c === 1 ? 'jogador' : 'jogadores'}`)
 
     const cell = svg
       .selectAll<SVGGElement, Cell>('g.cov-cell')
-      .data(cells, (d) => `${d.c}-${d.li}`)
-      .join((enter) => {
-        const g = enter.append('g').attr('class', 'cov-cell')
-        g.append('rect').attr('class', 'cov-fill')
-        g.append('text').attr('text-anchor', 'middle')
-        return g
-      })
-      .attr('transform', (d) => `translate(${x(d.li)},${y(d.c)})`)
+        .data(cells, (d) => `${d.c}-${d.li}`)
+        .join((enter) => {
+          const g = enter.append('g').attr('class', 'cov-cell')
+          g.append('rect').attr('class', 'cov-fill')
+          g.append('text').attr('text-anchor', 'middle')
+          return g
+        })
+          .attr('transform', (d) => `translate(${x(d.li)},${y(d.c)})`)
       // "qualquer" is the total, not a time slot: never flagged as a gap
-      .classed('gap', (d) => d.limit !== Infinity && d.games.length < GAP_BELOW)
-      .classed('is-picked', (d) => !!picked && d.c === picked.c && d.li === picked.li)
+        .classed('gap', (d) => d.limit !== Infinity && d.games.length < GAP_BELOW)
+        .classed('is-picked', (d) => !!picked && d.c === picked.c && d.li === picked.li)
     cell
       .select('rect.cov-fill')
-      .attr('width', x.bandwidth())
-      .attr('height', y.bandwidth())
-      .attr('rx', 3)
-      .attr('fill', (d) => shade(d.games.length))
+        .attr('width', x.bandwidth())
+        .attr('height', y.bandwidth())
+        .attr('rx', 3)
+        .attr('fill', (d) => shade(d.games.length))
     cell
       .select('text')
-      .attr('x', x.bandwidth() / 2)
-      .attr('y', y.bandwidth() / 2 + 4)
-      .attr('class', (d) => (d.games.length > max * 0.55 ? 'on-dark' : ''))
-      .text((d) => fmtInt(d.games.length))
+        .attr('x', x.bandwidth() / 2)
+        .attr('y', y.bandwidth() / 2 + 4)
+        .attr('class', (d) => (d.games.length > max * 0.55 ? 'on-dark' : ''))
+        .text((d) => fmtInt(d.games.length))
     cell
       .on('mousemove', (ev: MouseEvent, d) =>
         showTip(
@@ -164,12 +166,13 @@ export function CoverageMatrix({ owned }: { owned: Game[] }) {
 
 /** The games behind the clicked cell. */
 function CellDetails({ cell, level, onClose }: { cell: Cell | null; level: Level; onClose: () => void }) {
-  if (!cell)
+  if (!cell) {
     return (
-      <aside className="coverage-detail empty">
-        <p className="sub">Clique numa célula para ver os jogos que servem esse grupo.</p>
-      </aside>
-    )
+    <aside className="coverage-detail empty">
+      <p className="sub">Clique numa célula para ver os jogos que servem esse grupo.</p>
+    </aside>
+  )
+  }
   return (
     <aside className="coverage-detail">
       <div className="panel-head">

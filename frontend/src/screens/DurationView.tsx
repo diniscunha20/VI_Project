@@ -55,7 +55,9 @@ export function DurationView({ games, filters, selected, onSelect, highlight = n
   const otherTotal = d3.sum(bins, (b) => b.other)
 
   useEffect(() => {
-    if (!width) return
+    if (!width) {
+      return
+    }
     const w = width - M.left - M.right
     const h = HEIGHT - M.top - M.bottom
     const svg = d3.select(svgRef.current!).attr('viewBox', `0 0 ${width} ${HEIGHT}`)
@@ -92,58 +94,58 @@ export function DurationView({ games, filters, selected, onSelect, highlight = n
     // bars, bottom to top: fits every limit (orange) · short enough but outside another limit (pale) · too long (grey)
     const bars = root
       .selectAll<SVGGElement, Bin>('g.bar')
-      .data(bins, (b) => b.i)
-      .join((enter) => {
-        const g = enter.append('g').attr('class', 'bar')
-        g.append('rect').attr('class', 'seg-rest').attr('y', h).attr('height', 0)
-        g.append('rect').attr('class', 'seg-other').attr('y', h).attr('height', 0)
-        g.append('rect').attr('class', 'seg-fit').attr('y', h).attr('height', 0)
-        g.append('rect').attr('class', 'seg-sel').attr('y', h).attr('height', 0)
-        g.append('text').attr('class', 'bar-label').attr('y', h).attr('text-anchor', 'middle')
-        g.append('rect').attr('class', 'hit') // generous hit target: the whole column
-        return g
-      })
-      .attr('transform', (b) => `translate(${x(b.i)},0)`)
-      .classed('is-selected', (b) => b.i === selected)
-      .classed('is-dimmed', (b) => selected != null && b.i !== selected)
-      .classed('is-linked', () => !!linked)
+        .data(bins, (b) => b.i)
+        .join((enter) => {
+          const g = enter.append('g').attr('class', 'bar')
+          g.append('rect').attr('class', 'seg-rest').attr('y', h).attr('height', 0)
+          g.append('rect').attr('class', 'seg-other').attr('y', h).attr('height', 0)
+          g.append('rect').attr('class', 'seg-fit').attr('y', h).attr('height', 0)
+          g.append('rect').attr('class', 'seg-sel').attr('y', h).attr('height', 0)
+          g.append('text').attr('class', 'bar-label').attr('y', h).attr('text-anchor', 'middle')
+          g.append('rect').attr('class', 'hit') // generous hit target: the whole column
+          return g
+        })
+          .attr('transform', (b) => `translate(${x(b.i)},0)`)
+          .classed('is-selected', (b) => b.i === selected)
+          .classed('is-dimmed', (b) => selected != null && b.i !== selected)
+          .classed('is-linked', () => !!linked)
 
     bars
       .select('rect.seg-fit')
-      .attr('width', bw)
-      .transition(t)
-      .attr('y', (b) => y(b.fit))
-      .attr('height', (b) => h - y(b.fit))
+        .attr('width', bw)
+        .transition(t)
+        .attr('y', (b) => y(b.fit))
+        .attr('height', (b) => h - y(b.fit))
     // each segment leaves a 2px surface gap above the one below it (when that one isn't empty)
     const seg = (lo: number, hi: number) => (lo === hi ? 0 : Math.max(0, y(lo) - y(hi) - (lo > 0 ? GAP : 0)))
     bars
       .select('rect.seg-other')
-      .attr('width', bw)
-      .transition(t)
-      .attr('y', (b) => y(b.fit + b.other))
-      .attr('height', (b) => seg(b.fit, b.fit + b.other))
+        .attr('width', bw)
+        .transition(t)
+        .attr('y', (b) => y(b.fit + b.other))
+        .attr('height', (b) => seg(b.fit, b.fit + b.other))
     bars
       .select('rect.seg-rest')
-      .attr('width', bw)
-      .transition(t)
-      .attr('y', (b) => y(b.games.length))
-      .attr('height', (b) => seg(b.fit + b.other, b.games.length))
+        .attr('width', bw)
+        .transition(t)
+        .attr('y', (b) => y(b.games.length))
+        .attr('height', (b) => seg(b.fit + b.other, b.games.length))
     // the selection made in another chart, as a narrow dark bar inside each column
     const sw = Math.max(6, bw * 0.36)
     bars
       .select('rect.seg-sel')
-      .attr('x', (bw - sw) / 2)
-      .attr('width', sw)
-      .attr('rx', 2)
-      .transition(t)
-      .attr('y', (b) => y(selCount[b.i]))
-      .attr('height', (b) => h - y(selCount[b.i]))
+        .attr('x', (bw - sw) / 2)
+        .attr('width', sw)
+        .attr('rx', 2)
+        .transition(t)
+        .attr('y', (b) => y(selCount[b.i]))
+        .attr('height', (b) => h - y(selCount[b.i]))
     bars
       .select('text.bar-label')
-      .attr('x', bw / 2)
-      .transition(t)
-      .attr('y', (b) => y(b.games.length) - 6)
-      .text((b) => (linked ? `${fmtInt(selCount[b.i])} / ${fmtInt(b.games.length)}` : fmtInt(b.games.length)))
+        .attr('x', bw / 2)
+        .transition(t)
+        .attr('y', (b) => y(b.games.length) - 6)
+        .text((b) => (linked ? `${fmtInt(selCount[b.i])} / ${fmtInt(b.games.length)}` : fmtInt(b.games.length)))
 
     // reference lines
     const refs = [
@@ -158,7 +160,7 @@ export function DurationView({ games, filters, selected, onSelect, highlight = n
         g.append('text').attr('x', 5)
         return g
       })
-      .raise()
+        .raise()
     ref.select('text').attr('y', (r) => r.ty).text((r) => r.label)
     ref.transition(t).attr('transform', (r) => `translate(${xMin(r.m)},0)`)
 

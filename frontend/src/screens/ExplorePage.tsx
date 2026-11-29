@@ -37,7 +37,11 @@ export function ExplorePage({ games, lib }: { games: Game[]; lib: LibraryApi }) 
   // which events use each owned game: what "Explorar a coleção" tells that the shelf alone doesn't
   const eventsOf = useMemo(() => {
     const m = new Map<number, string[]>()
-    for (const ev of lib.events) for (const id of ev.gameIds) m.set(id, [...(m.get(id) ?? []), ev.name])
+    for (const ev of lib.events) {
+      for (const id of ev.gameIds) {
+        m.set(id, [...(m.get(id) ?? []), ev.name])
+      }
+    }
     return m
   }, [lib.events])
   const full = lib.owned.length >= CAPACITY

@@ -132,12 +132,17 @@ export const pollLevel = (g: Game, c: number) =>
 export const bestCounts = (g: Game) => PLAYER_COUNTS.filter((c) => pollLevel(g, c) === 2)
 /** [3, 4, 6] → "3–4, 6"; [] → "—". */
 export function fmtCounts(cs: number[]) {
-  if (!cs.length) return '—'
+  if (!cs.length) {
+    return '—'
+  }
   const runs: number[][] = []
   for (const c of cs) {
     const last = runs[runs.length - 1]
-    if (last && c === last[last.length - 1] + 1) last.push(c)
-    else runs.push([c])
+    if (last && c === last[last.length - 1] + 1) {
+      last.push(c)
+    } else {
+      runs.push([c])
+    }
   }
   return runs.map((r) => (r.length > 1 ? `${fmtPlayerCount(r[0])}–${fmtPlayerCount(r[r.length - 1])}` : fmtPlayerCount(r[0]))).join(', ')
 }
@@ -150,7 +155,9 @@ export const fmtPlayerRange = (f: Filters) =>
 
 export async function loadGames(): Promise<Game[]> {
   const r = await fetch(`${import.meta.env.BASE_URL}data/games.json`, { cache: 'no-cache' })
-  if (!r.ok) throw new Error(`games.json: HTTP ${r.status}`)
+  if (!r.ok) {
+    throw new Error(`games.json: HTTP ${r.status}`)
+  }
   return r.json()
 }
 
@@ -185,7 +192,9 @@ const insideLimit: Record<AxisLimit, (g: Game, f: Filters) => boolean> = {
   rating: (g, f) => !hasMinRating(f) || (g.r ?? 0) >= f.minRating,
 }
 export function fitState(g: Game, f: Filters, onAxes: AxisLimit[]): FitState {
-  if (!onAxes.every((k) => insideLimit[k](g, f))) return 'out'
+  if (!onAxes.every((k) => insideLimit[k](g, f))) {
+    return 'out'
+  }
   return fitsNight(g, f) ? 'fit' : 'other'
 }
 

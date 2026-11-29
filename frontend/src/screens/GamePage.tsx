@@ -17,13 +17,19 @@ const POLL_LABEL = ['não recomendado', 'recomendado', 'melhor']
 function Cover({ game }: { game: Game }) {
   const [cover, setCover] = useState(game.thumbnail)
   useEffect(() => {
-    if (!game.picture) return
+    if (!game.picture) {
+      return
+    }
     const controller = new AbortController()
     fetch(`/bgg-cover/${game.picture}`, { signal: controller.signal })
       .then(async (response) => {
-        if (!response.ok) return
+        if (!response.ok) {
+          return
+        }
         const url = (await response.json()).images?.medium?.url
-        if (!controller.signal.aborted && typeof url === 'string' && url.startsWith('https://cf.geekdo-images.com/')) setCover(url)
+        if (!controller.signal.aborted && typeof url === 'string' && url.startsWith('https://cf.geekdo-images.com/')) {
+          setCover(url)
+        }
       })
       .catch(() => {
         /* Keep the catalogue thumbnail if the image service is offline. */
@@ -133,15 +139,18 @@ function GameEvents({ game, lib }: { game: Game; lib: LibraryApi }) {
   const others = lib.events.filter((e) => !e.gameIds.includes(game.id))
   const add = (id: string) => {
     const ev = lib.events.find((e) => e.id === id)
-    if (ev) lib.setEventGames(ev.id, [...ev.gameIds, game.id])
+    if (ev) {
+      lib.setEventGames(ev.id, [...ev.gameIds, game.id])
+    }
   }
 
-  if (!lib.events.length)
+  if (!lib.events.length) {
     return (
-      <p className="note">
-        Ainda não há eventos. <a href="#eventos">Criar um evento</a>
-      </p>
-    )
+    <p className="note">
+      Ainda não há eventos. <a href="#eventos">Criar um evento</a>
+    </p>
+  )
+  }
   return (
     <div className="game-events">
       {inEvents.length ? (
@@ -184,40 +193,42 @@ function PlayerCells({ game }: { game: Game }) {
   const hasPoll = !!(game.b ?? game.exactPoll)
 
   useEffect(() => {
-    if (!svgRef.current || !hasPoll) return
+    if (!svgRef.current || !hasPoll) {
+      return
+    }
     const W = 30
     const GAP = 3
     const H = 26
     const lvl = (c: number) => pollLevel(game, c)
     const svg = d3
       .select(svgRef.current)
-      .attr('width', PLAYER_COUNTS.length * (W + GAP) - GAP)
-      .attr('height', H)
+        .attr('width', PLAYER_COUNTS.length * (W + GAP) - GAP)
+        .attr('height', H)
     const hatch = hatchPattern(svg, 'players')
     const cell = svg
       .selectAll<SVGGElement, number>('g.pc')
-      .data(PLAYER_COUNTS)
-      .join((enter) => {
-        const g = enter.append('g').attr('class', 'pc')
-        g.append('rect').attr('width', W).attr('height', H).attr('rx', 3)
-        g.append('text')
-          .attr('x', W / 2)
-          .attr('y', H / 2 + 4)
-          .attr('text-anchor', 'middle')
-        return g
-      })
-      .attr('transform', (_, i) => `translate(${i * (W + GAP)},0)`)
+        .data(PLAYER_COUNTS)
+        .join((enter) => {
+          const g = enter.append('g').attr('class', 'pc')
+          g.append('rect').attr('width', W).attr('height', H).attr('rx', 3)
+          g.append('text')
+            .attr('x', W / 2)
+            .attr('y', H / 2 + 4)
+            .attr('text-anchor', 'middle')
+          return g
+        })
+          .attr('transform', (_, i) => `translate(${i * (W + GAP)},0)`)
     cell
       .select('rect')
-      .attr('fill', (c) => {
-        const v = lvl(c)
-        return v == null ? hatch : POLL_FILL[v]
-      })
-      .attr('class', (c) => (lvl(c) == null ? 'none' : ''))
+        .attr('fill', (c) => {
+          const v = lvl(c)
+          return v == null ? hatch : POLL_FILL[v]
+        })
+        .attr('class', (c) => (lvl(c) == null ? 'none' : ''))
     cell
       .select('text')
-      .attr('class', (c) => `lv-text-${lvl(c) ?? 'none'}`)
-      .text(fmtPlayerCount)
+        .attr('class', (c) => `lv-text-${lvl(c) ?? 'none'}`)
+        .text(fmtPlayerCount)
     cell
       .on('mousemove', (ev: MouseEvent, c) => {
         const v = lvl(c)
@@ -226,7 +237,9 @@ function PlayerCells({ game }: { game: Game }) {
       .on('mouseleave', () => hideTip(tipRef.current))
   }, [game, hasPoll])
 
-  if (!hasPoll) return null
+  if (!hasPoll) {
+    return null
+  }
   return (
     <div className="hero-players">
       <div className="hero-players-label">
@@ -365,6 +378,11 @@ function CollectionCompare({ game, lib }: { game: Game; lib: LibraryApi }) {
   )
 }
 
+/**
+ * Strip plot of one metric (rating, complexity or duration): every compared game is a grey dot,
+ * the median a tick and this game the orange dot, with its percentile written above.
+ * metric: what to plot; game: this game; others: the games it is compared with; of: their label; width: px.
+ */
 function CompareStrip({ metric: m, game, others, of, width }: { metric: Metric; game: Game; others: Game[]; of: string; width: number }) {
   const svgRef = useRef<SVGSVGElement>(null)
   const tipRef = useRef<HTMLDivElement>(null)
@@ -376,7 +394,9 @@ function CompareStrip({ metric: m, game, others, of, width }: { metric: Metric; 
   }, [others, m, value])
 
   useEffect(() => {
-    if (!svgRef.current || !width) return
+    if (!svgRef.current || !width) {
+      return
+    }
     const cap = (v: number) => (m.key === 't' ? Math.min(v, DURATION_CAP) : v)
     const withValue = others.filter((g) => g[m.key] != null && g[m.key]! > 0)
     const vals = withValue.map((g) => cap(g[m.key]!))
@@ -406,9 +426,9 @@ function CompareStrip({ metric: m, game, others, of, width }: { metric: Metric; 
       .selectAll<SVGCircleElement, (typeof pts)[number]>('circle')
       .data(pts, (p) => p.g.id)
       .join((enter) => enter.append('circle').attr('class', 'compare-dot').attr('r', 3).attr('cy', (p) => p.y).attr('cx', (p) => p.x))
-      .transition(t)
-      .attr('cx', (p) => p.x)
-      .attr('cy', (p) => p.y)
+        .transition(t)
+        .attr('cx', (p) => p.x)
+        .attr('cy', (p) => p.y)
 
     one(svg, 'line', 'compare-median')
       .attr('y1', 4)
@@ -421,11 +441,15 @@ function CompareStrip({ metric: m, game, others, of, width }: { metric: Metric; 
     const mark = one(svg, 'g', 'compare-game').style('display', value == null ? 'none' : '')
     one(mark, 'line', 'cg-line').attr('y1', 4).attr('y2', STRIP_H)
     one(mark, 'circle', 'cg-dot').attr('cy', STRIP_H / 2).attr('r', 6.5)
-    if (value != null) mark.transition(t).attr('transform', `translate(${x(cap(value))},0)`)
+    if (value != null) {
+      mark.transition(t).attr('transform', `translate(${x(cap(value))},0)`)
+    }
 
     const ring = one(svg, 'circle', 'compare-hover').attr('r', 5).style('display', 'none')
 
     // hover/click snap to the nearest dot, only when it's close: no clicking on empty space
+    // Nearest-point lookup with delaunay.find, from: https://d3js.org/d3-delaunay/delaunay#delaunay_find
+    // (modified: ignores points more than a few px away)
     const delaunay = d3.Delaunay.from(pts, (p) => p.x, (p) => p.y)
     let hover: (typeof pts)[number] | null = null
     svg
@@ -448,7 +472,9 @@ function CompareStrip({ metric: m, game, others, of, width }: { metric: Metric; 
         hideTip(tipRef.current)
       })
       .on('click', () => {
-        if (hover) location.hash = gameUrl(hover.g)
+        if (hover) {
+          location.hash = gameUrl(hover.g)
+        }
       })
   }, [width, others, m, value])
 
@@ -467,6 +493,7 @@ function CompareStrip({ metric: m, game, others, of, width }: { metric: Metric; 
   )
 }
 
+/** Table of the games most similar to this one (shared mechanics and categories), with add / compare actions. */
 function Similar({ game, games, lib }: { game: Game; games: Game[]; lib: LibraryApi }) {
   const similar = useMemo(() => similarGames(game, games), [game, games])
   const full = lib.owned.length >= CAPACITY

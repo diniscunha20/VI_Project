@@ -33,7 +33,9 @@ export default function App() {
   const [error, setError] = useState<string | null>(null)
   const lib = useLibrary(games)
   const game = useMemo(() => {
-    if (page !== 'jogo') return undefined
+    if (page !== 'jogo') {
+      return undefined
+    }
     const id = Number(new URLSearchParams(hash.split('?')[1]).get('id'))
     return games?.find(item => item.id === id)
   }, [games, page, hash])

@@ -124,7 +124,9 @@ export function PlayersHeatmap({
   const clickable = onPick && !onlyPinned ? onPick : undefined
 
   useEffect(() => {
-    if (!width || !svgRef.current || !headRef.current) return
+    if (!width || !svgRef.current || !headRef.current) {
+      return
+    }
     const picks = new Set(pickedKey ? pickedKey.split(',').map(Number) : [])
     const svg = d3.select(svgRef.current).attr('viewBox', `0 0 ${width} ${height}`).attr('height', height)
     const headH = HEAD + COVER
@@ -139,38 +141,39 @@ export function PlayersHeatmap({
     const x = d3.scaleBand<number>().domain(PLAYER_COUNTS).range([nameW, width - bestW - rateW]).paddingInner(0.08)
 
     // chosen player counts: a soft band down each picked column (in the fixed header and in the rows)
-    for (const [target, hgt] of [[svg, height], [hsvg, headH]] as const)
+    for (const [target, hgt] of [[svg, height], [hsvg, headH]] as const) {
       one(target, 'g', 'hm-bands')
         .selectAll('rect')
-        .data(PLAYER_COUNTS.filter((c) => picks.has(c)), (c) => c as number)
-        .join('rect')
-        .attr('class', 'hm-band')
-        .attr('x', (c) => x(c)! - (x.step() - x.bandwidth()) / 2)
-        .attr('width', x.step())
-        .attr('y', 0)
-        .attr('height', hgt)
+          .data(PLAYER_COUNTS.filter((c) => picks.has(c)), (c) => c as number)
+          .join('rect')
+            .attr('class', 'hm-band')
+            .attr('x', (c) => x(c)! - (x.step() - x.bandwidth()) / 2)
+            .attr('width', x.step())
+            .attr('y', 0)
+            .attr('height', hgt)
+    }
 
     // header (fixed above the scrolling rows)
     const head = one(hsvg, 'g', 'hm-head')
     one(head, 'text', 'hm-h hm-h-game').attr('x', 0).attr('y', HEAD - 11).text('Jogo')
     head
       .selectAll<SVGTextElement, number>('text.hm-h-col')
-      .data(PLAYER_COUNTS)
-      .join('text')
-      .attr('class', (c) => `hm-h hm-h-col${picks.has(c) ? ' picked' : ''}`)
-      .attr('x', (c) => x(c)! + x.bandwidth() / 2)
-      .attr('y', HEAD - 11)
-      .attr('text-anchor', 'middle')
-      .text(fmtPlayerCount)
+        .data(PLAYER_COUNTS)
+        .join('text')
+          .attr('class', (c) => `hm-h hm-h-col${picks.has(c) ? ' picked' : ''}`)
+          .attr('x', (c) => x(c)! + x.bandwidth() / 2)
+          .attr('y', HEAD - 11)
+          .attr('text-anchor', 'middle')
+          .text(fmtPlayerCount)
     head
       .selectAll<SVGLineElement, number>('line.hm-h-mark')
-      .data(PLAYER_COUNTS.filter((c) => picks.has(c)))
-      .join('line')
-      .attr('class', 'hm-h-mark')
-      .attr('x1', (c) => x(c)!)
-      .attr('x2', (c) => x(c)! + x.bandwidth())
-      .attr('y1', HEAD - 1)
-      .attr('y2', HEAD - 1)
+        .data(PLAYER_COUNTS.filter((c) => picks.has(c)))
+        .join('line')
+          .attr('class', 'hm-h-mark')
+          .attr('x1', (c) => x(c)!)
+          .attr('x2', (c) => x(c)! + x.bandwidth())
+          .attr('y1', HEAD - 1)
+          .attr('y2', HEAD - 1)
     one(head, 'text', 'hm-h hm-h-best').attr('x', width - bestW - rateW + 16).attr('y', HEAD - 11).text('Melhor com')
     one(head, 'text', 'hm-h hm-h-rate').attr('x', width).attr('y', HEAD - 11).attr('text-anchor', 'end').text('Nota')
 
@@ -187,16 +190,16 @@ export function PlayersHeatmap({
         g.append('text').attr('text-anchor', 'middle')
         return g
       })
-      .attr('transform', (d) => `translate(${x(d.c)},${HEAD + 3})`)
-      .classed('gap', (d) => d.n < GAP_BELOW)
-      .classed('is-picked', (d) => d.c === count)
+        .attr('transform', (d) => `translate(${x(d.c)},${HEAD + 3})`)
+        .classed('gap', (d) => d.n < GAP_BELOW)
+        .classed('is-picked', (d) => d.c === count)
     cov.select('rect').attr('width', x.bandwidth()).attr('height', COVER - 8).attr('rx', 3).attr('fill', (d) => shade(d.n))
     cov
       .select('text')
-      .attr('x', x.bandwidth() / 2)
-      .attr('y', (COVER - 8) / 2 + 4)
-      .attr('class', (d) => (d.n > maxN * 0.55 ? 'on-dark' : ''))
-      .text((d) => d.n)
+        .attr('x', x.bandwidth() / 2)
+        .attr('y', (COVER - 8) / 2 + 4)
+        .attr('class', (d) => (d.n > maxN * 0.55 ? 'on-dark' : ''))
+        .text((d) => d.n)
     cov
       .on('mousemove', (ev: MouseEvent, d) =>
         showTip(
@@ -216,37 +219,39 @@ export function PlayersHeatmap({
       )
       .on('mouseleave', () => hideTip(tipRef.current))
       .on('click', (_, d) => onCount?.(d.c))
-    if (onCount) keyButton(cov, (d) => `Bons para ${fmtGroup(d.c)}: ${fmtGames(d.n)}`, (d) => onCount(d.c))
+    if (onCount) {
+      keyButton(cov, (d) => `Bons para ${fmtGroup(d.c)}: ${fmtGames(d.n)}`, (d) => onCount(d.c))
+    }
     one(head, 'line', 'hm-rule').attr('x1', 0).attr('x2', width).attr('y1', headH - 1).attr('y2', headH - 1)
 
     one(svg, 'g', 'hm-sections')
       .selectAll<SVGTextElement, (typeof labels)[number]>('text')
       .data(labels, (l) => l.text)
       .join('text')
-      .attr('class', 'hm-section')
-      .attr('x', 0)
-      .attr('y', (l) => l.y + SECTION - 6)
-      .text((l) => l.text)
+        .attr('class', 'hm-section')
+        .attr('x', 0)
+        .attr('y', (l) => l.y + SECTION - 6)
+        .text((l) => l.text)
 
     // rows
     const row = one(svg, 'g', 'hm-rows')
       .selectAll<SVGGElement, Line>('g.hm-row')
-      .data(lines, (l) => l.g.id)
-      .join((enter) => {
-        const r = enter
-          .append('g')
-          .attr('class', 'hm-row')
-          .attr('transform', (l) => `translate(0,${l.y})`)
-          .style('opacity', 0)
-        r.append('rect').attr('class', 'hm-row-bg')
-        r.append('rect').attr('class', 'hm-pin')
-        r.append('line').attr('class', 'hm-row-rule')
-        r.append('a').attr('class', 'hm-name').append('text')
-        r.append('g').attr('class', 'hm-cells')
-        r.append('text').attr('class', 'hm-best')
-        r.append('text').attr('class', 'hm-rate').attr('text-anchor', 'end')
-        return r
-      })
+        .data(lines, (l) => l.g.id)
+        .join((enter) => {
+          const r = enter
+            .append('g')
+            .attr('class', 'hm-row')
+            .attr('transform', (l) => `translate(0,${l.y})`)
+            .style('opacity', 0)
+          r.append('rect').attr('class', 'hm-row-bg')
+          r.append('rect').attr('class', 'hm-pin')
+          r.append('line').attr('class', 'hm-row-rule')
+          r.append('a').attr('class', 'hm-name').append('text')
+          r.append('g').attr('class', 'hm-cells')
+          r.append('text').attr('class', 'hm-best')
+          r.append('text').attr('class', 'hm-rate').attr('text-anchor', 'end')
+          return r
+        })
     row.transition(t).style('opacity', 1).attr('transform', (l) => `translate(0,${l.y})`)
     // clicking a row adds the game to the selection panel (or removes it); the name still opens the game page
     row
@@ -263,17 +268,17 @@ export function PlayersHeatmap({
     row.select('line.hm-row-rule').attr('x2', width).attr('y1', ROW).attr('y2', ROW)
     row
       .select('a.hm-name')
-      .attr('href', (l) => gameUrl(l.g))
-      .select('text')
-      .attr('x', (l) => (l.pinned ? 9 : 0))
-      .attr('y', ROW / 2 + 4)
-      .text((l) => clip(l.g.n, nameW - (l.pinned ? 21 : 12)))
+        .attr('href', (l) => gameUrl(l.g))
+        .select('text')
+          .attr('x', (l) => (l.pinned ? 9 : 0))
+          .attr('y', ROW / 2 + 4)
+          .text((l) => clip(l.g.n, nameW - (l.pinned ? 21 : 12)))
     row.select('text.hm-best').attr('x', width - bestW - rateW + 16).attr('y', ROW / 2 + 4).text((l) => fmtCounts(bestCounts(l.g)))
     row
       .select('text.hm-rate')
-      .attr('x', width)
-      .attr('y', ROW / 2 + 4)
-      .text((l) => (l.g.r ? fmtNum(l.g.r) : '—'))
+        .attr('x', width)
+        .attr('y', ROW / 2 + 4)
+        .text((l) => (l.g.r ? fmtNum(l.g.r) : '—'))
 
     row
       .select('g.hm-cells')

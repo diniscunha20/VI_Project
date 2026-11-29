@@ -77,6 +77,10 @@ const ROW = 26
 const LABEL_W = 120
 const VALUE_W = 44
 
+/**
+ * Small horizontal bar chart of one metric (e.g. average duration) with one bar per event.
+ * metric: what to measure; data: the events and their games; hover/onHover: the event highlighted in every chart.
+ */
 function MetricBars({ metric, data, hover, onHover }: {
   metric: Metric
   data: EvGames[]
@@ -88,7 +92,9 @@ function MetricBars({ metric, data, hover, onHover }: {
   const tipRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (!width || !svgRef.current) return
+    if (!width || !svgRef.current) {
+      return
+    }
     const rows = data.map((d) => ({ ...d, v: metric.value(d.games) }))
     const height = rows.length * ROW
     const svg = d3.select(svgRef.current).attr('viewBox', `0 0 ${width} ${height}`).attr('height', height)
@@ -109,29 +115,29 @@ function MetricBars({ metric, data, hover, onHover }: {
         g.append('text').attr('class', 'ec-val')
         return g
       })
-      .attr('transform', (_, i) => `translate(0,${i * ROW})`)
-      .classed('is-hover', (r) => r.ev.id === hover)
-      .classed('dim', (r) => hover != null && r.ev.id !== hover)
+        .attr('transform', (_, i) => `translate(0,${i * ROW})`)
+        .classed('is-hover', (r) => r.ev.id === hover)
+        .classed('dim', (r) => hover != null && r.ev.id !== hover)
     row.select('rect.ec-bg').attr('width', width).attr('height', ROW)
     row
       .select('text.ec-name')
-      .attr('x', LABEL_W - 10)
-      .attr('y', ROW / 2 + 4)
-      .attr('text-anchor', 'end')
-      .text((r) => clip(r.ev.name, LABEL_W - 14, 6.6))
+        .attr('x', LABEL_W - 10)
+        .attr('y', ROW / 2 + 4)
+        .attr('text-anchor', 'end')
+        .text((r) => clip(r.ev.name, LABEL_W - 14, 6.6))
     row
       .select('rect.ec-bar')
-      .attr('y', 6)
-      .attr('height', ROW - 12)
-      .attr('rx', 2)
-      .transition(t)
-      .attr('width', (r) => (r.v == null ? 0 : Math.max(0, x(r.v) - LABEL_W)))
+        .attr('y', 6)
+        .attr('height', ROW - 12)
+        .attr('rx', 2)
+        .transition(t)
+        .attr('width', (r) => (r.v == null ? 0 : Math.max(0, x(r.v) - LABEL_W)))
     row
       .select('text.ec-val')
-      .attr('y', ROW / 2 + 4)
-      .text((r) => (r.v == null ? '—' : metric.fmt(r.v)))
-      .transition(t)
-      .attr('x', (r) => (r.v == null ? LABEL_W : x(r.v)) + 6)
+        .attr('y', ROW / 2 + 4)
+        .text((r) => (r.v == null ? '—' : metric.fmt(r.v)))
+        .transition(t)
+        .attr('x', (r) => (r.v == null ? LABEL_W : x(r.v)) + 6)
 
     row
       .on('mouseenter', (_, r) => onHover(r.ev.id))
@@ -212,6 +218,10 @@ const C_GAP = 18
 /** A composition cell: one class of games in one event. */
 type Pick = { ev: string; cl: string }
 
+/**
+ * Small multiples: for each event, the share (or count) of its games in each class of the chosen aspect
+ * (duration, complexity, game type or ideal players). Clicking a bar picks that cell and lists its games.
+ */
 function CompositionGrid({ data, aspect, share, hover, onHover, picked, onPick }: {
   data: EvGames[]
   aspect: Aspect
@@ -226,7 +236,9 @@ function CompositionGrid({ data, aspect, share, hover, onHover, picked, onPick }
   const tipRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (!width || !svgRef.current) return
+    if (!width || !svgRef.current) {
+      return
+    }
     const { classes } = ASPECTS[aspect]
     const cells = data.flatMap((d, ci) =>
       classes.map((cl, ri) => {
@@ -247,47 +259,47 @@ function CompositionGrid({ data, aspect, share, hover, onHover, picked, onPick }
     // row bands + labels
     const rowSel = one(svg, 'g', 'ec-crows')
       .selectAll<SVGGElement, ClassDef>('g.ec-crow')
-      .data(classes, (c) => c.key)
-      .join((enter) => {
-        const g = enter.append('g').attr('class', 'ec-crow')
-        g.append('rect').attr('class', 'ec-band')
-        g.append('text').attr('class', 'ec-name')
-        return g
-      })
-      .attr('transform', (_, i) => `translate(0,${C_HEAD + i * C_ROW})`)
+        .data(classes, (c) => c.key)
+        .join((enter) => {
+          const g = enter.append('g').attr('class', 'ec-crow')
+          g.append('rect').attr('class', 'ec-band')
+          g.append('text').attr('class', 'ec-name')
+          return g
+        })
+          .attr('transform', (_, i) => `translate(0,${C_HEAD + i * C_ROW})`)
     rowSel
       .select('rect.ec-band')
-      .attr('width', width)
-      .attr('height', C_ROW)
-      .attr('class', (_, i) => `ec-band${i % 2 ? ' odd' : ''}`)
+        .attr('width', width)
+        .attr('height', C_ROW)
+        .attr('class', (_, i) => `ec-band${i % 2 ? ' odd' : ''}`)
     rowSel
       .select('text.ec-name')
-      .attr('x', C_LABEL_W - 10)
-      .attr('y', C_ROW / 2 + 4)
-      .attr('text-anchor', 'end')
-      .text((c) => c.label)
+        .attr('x', C_LABEL_W - 10)
+        .attr('y', C_ROW / 2 + 4)
+        .attr('text-anchor', 'end')
+        .text((c) => c.label)
 
     // column headers + baselines
     const col = one(svg, 'g', 'ec-cols')
       .selectAll<SVGGElement, EvGames>('g.ec-col')
-      .data(data, (d) => d.ev.id)
-      .join((enter) => {
-        const g = enter.append('g').attr('class', 'ec-col')
-        g.append('text').attr('class', 'ec-head')
-        g.append('line').attr('class', 'ec-base')
-        return g
-      })
-      .attr('transform', (_, ci) => `translate(${colX(ci)},0)`)
-      .classed('is-hover', (d) => d.ev.id === hover)
-      .classed('dim', (d) => hover != null && d.ev.id !== hover)
-      .on('mouseenter', (_, d) => onHover(d.ev.id))
-      .on('mouseleave', () => onHover(null))
-      .on('click', (_, d) => openEvent(d.ev))
+        .data(data, (d) => d.ev.id)
+        .join((enter) => {
+          const g = enter.append('g').attr('class', 'ec-col')
+          g.append('text').attr('class', 'ec-head')
+          g.append('line').attr('class', 'ec-base')
+          return g
+        })
+          .attr('transform', (_, ci) => `translate(${colX(ci)},0)`)
+          .classed('is-hover', (d) => d.ev.id === hover)
+          .classed('dim', (d) => hover != null && d.ev.id !== hover)
+          .on('mouseenter', (_, d) => onHover(d.ev.id))
+          .on('mouseleave', () => onHover(null))
+          .on('click', (_, d) => openEvent(d.ev))
     keyButton(col, (d) => `Abrir ${d.ev.name}`, (d) => openEvent(d.ev))
     col
       .select('text.ec-head')
-      .attr('y', 14)
-      .text((d) => clip(`${d.ev.name} (${d.games.length})`, colW, 6.8))
+        .attr('y', 14)
+        .text((d) => clip(`${d.ev.name} (${d.games.length})`, colW, 6.8))
     col.select('line.ec-base').attr('y1', C_HEAD - 4).attr('y2', height)
 
     // bars
@@ -301,24 +313,24 @@ function CompositionGrid({ data, aspect, share, hover, onHover, picked, onPick }
         g.append('text').attr('class', 'ec-val')
         return g
       })
-      .attr('transform', (c) => `translate(${colX(c.ci)},${C_HEAD + c.ri * C_ROW})`)
-      .classed('is-hover', (c) => c.ev.id === hover)
-      .classed('dim', (c) => hover != null && c.ev.id !== hover)
-      .classed('is-picked', (c) => !!picked && picked.ev === c.ev.id && picked.cl === c.cl.key)
+        .attr('transform', (c) => `translate(${colX(c.ci)},${C_HEAD + c.ri * C_ROW})`)
+        .classed('is-hover', (c) => c.ev.id === hover)
+        .classed('dim', (c) => hover != null && c.ev.id !== hover)
+        .classed('is-picked', (c) => !!picked && picked.ev === c.ev.id && picked.cl === c.cl.key)
     cell.select('rect.ec-hit').attr('width', colW).attr('height', C_ROW)
     cell
       .select('rect.ec-bar')
-      .attr('y', 5)
-      .attr('height', C_ROW - 10)
-      .attr('rx', 2)
-      .transition(t)
-      .attr('width', (c) => bw(c.v))
+        .attr('y', 5)
+        .attr('height', C_ROW - 10)
+        .attr('rx', 2)
+        .transition(t)
+        .attr('width', (c) => bw(c.v))
     cell
       .select('text.ec-val')
-      .attr('y', C_ROW / 2 + 4)
-      .text(fmt)
-      .transition(t)
-      .attr('x', (c) => bw(c.v) + 5)
+        .attr('y', C_ROW / 2 + 4)
+        .text(fmt)
+        .transition(t)
+        .attr('x', (c) => bw(c.v) + 5)
 
     cell
       .on('mouseenter', (_, c) => onHover(c.ev.id))
@@ -351,6 +363,7 @@ function CompositionGrid({ data, aspect, share, hover, onHover, picked, onPick }
 
 // ---------- page ----------
 
+/** Comparar eventos: picks which events to compare and links the summary bars and the composition grid. */
 export function EventComparePage({ lib, games }: { lib: LibraryApi; games: Game[] }) {
   const byId = useMemo(() => new Map(games.map((g) => [g.id, g])), [games])
   const all = useMemo(
@@ -369,7 +382,9 @@ export function EventComparePage({ lib, games }: { lib: LibraryApi; games: Game[
   const onPick = useCallback((p: Pick) => setPick((cur) => (cur && cur.ev === p.ev && cur.cl === p.cl ? null : p)), [])
   // the picked cell, if it still exists (its event shown, its class in the current aspect)
   const detail = useMemo(() => {
-    if (!pick) return null
+    if (!pick) {
+      return null
+    }
     const d = data.find((x) => x.ev.id === pick.ev)
     const cl = ASPECTS[aspect].classes.find((c) => c.key === pick.cl)
     return d && cl ? { ev: d.ev, label: cl.label, games: d.games.filter(cl.has).sort((a, b) => (b.r ?? 0) - (a.r ?? 0)) } : null
@@ -378,17 +393,21 @@ export function EventComparePage({ lib, games }: { lib: LibraryApi; games: Game[
   const toggle = (id: string) =>
     setHidden((h) => {
       const next = new Set(h)
-      if (next.has(id)) next.delete(id)
-      else if (all.length - next.size > 1) next.add(id) // keep at least one event
+      if (next.has(id)) {
+        next.delete(id)
+      } else if (all.length - next.size > 1) {
+        next.add(id)
+      } // keep at least one event
       return next
     })
 
-  if (!all.length)
+  if (!all.length) {
     return (
-      <div className="panel status">
-        Ainda não há eventos. <a href="#eventos">Criar um evento</a>
-      </div>
-    )
+    <div className="panel status">
+      Ainda não há eventos. <a href="#eventos">Criar um evento</a>
+    </div>
+  )
+  }
 
   return (
     <div className="ec-page">
@@ -460,7 +479,9 @@ export function EventComparePage({ lib, games }: { lib: LibraryApi; games: Game[
 
 /** Details on demand: the games behind one composition cell. */
 function ClassGames({ detail, onClose }: { detail: { ev: LudoEvent; label: string; games: Game[] } | null; onClose: () => void }) {
-  if (!detail) return <p className="sub ec-hint">Clique numa barra para ver os jogos; clique no nome de um evento para ver os seus jogos.</p>
+  if (!detail) {
+    return <p className="sub ec-hint">Clique numa barra para ver os jogos; clique no nome de um evento para ver os seus jogos.</p>
+  }
   return (
     <aside className="coverage-detail ec-detail">
       <div className="panel-head">
