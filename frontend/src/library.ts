@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { CAPACITY, type EventProgram, type Game, type LudoEvent } from './data'
+import seed from './seed.json'
+import { CAPACITY, durationLimit, eventDuration, eventFilters, type EventProgram, type Filters, type Game, type LudoEvent } from './data'
 
 /**
  * Carlos's library: the games he owns (≤ CAPACITY) and the events he created from them.
@@ -9,17 +10,48 @@ import { CAPACITY, type EventProgram, type Game, type LudoEvent } from './data'
 export interface Library {
   owned: number[]
   events: LudoEvent[]
+  /** which version of the seeded events this library has received */
+  seed?: number
 }
 
 const KEY = 'ludoteca:library:v1'
+const SEED_VERSION = 2
 
 function loadSaved(): Library | null {
   try {
     const raw = localStorage.getItem(KEY)
-    return raw ? (JSON.parse(raw) as Library) : null
+    return raw ? withSeedEvents(JSON.parse(raw) as Library) : null
   } catch {
     return null
   }
+}
+
+/**
+ * A library saved before the seeded events existed gets them once: its events are replaced by the seeded ones,
+ * its collection is kept and gains the games those events use (while there's room on the shelf).
+ */
+function withSeedEvents(lib: Library): Library {
+  if ((lib.seed ?? 0) >= SEED_VERSION) return lib
+  const owned = [...lib.owned]
+  const have = new Set(owned)
+  const events = seed.events as LudoEvent[]
+  for (const id of events.flatMap((e) => [...e.gameIds, ...(e.program?.tables.flatMap((t) => t.gameIds) ?? [])]))
+    if (!have.has(id) && owned.length < CAPACITY) {
+      have.add(id)
+      owned.push(id)
+    }
+  const keep = (ids: number[]) => ids.filter((id) => have.has(id))
+  const next: Library = {
+    owned,
+    events: events.map((ev) => ({
+      ...ev,
+      gameIds: keep(ev.gameIds),
+      program: ev.program && { ...ev.program, tables: ev.program.tables.map((t) => ({ ...t, gameIds: keep(t.gameIds) })) },
+    })),
+    seed: SEED_VERSION,
+  }
+  save(next)
+  return next
 }
 
 function save(lib: Library) {
@@ -30,31 +62,25 @@ function save(lib: Library) {
   }
 }
 
-const STARTER_EVENTS = [
-  { name: 'Halloween', categories: ['Horror', 'Zombies'] },
-  { name: 'Queima das Fitas', categories: ['Party Game'] },
-  { name: 'Dia da Criança', categories: ["Children's Game"] },
-]
-
-/** Most-rated games, plus a few per starter theme so each starter event has something in it. */
+/** Starter collection and three planned events (details, limits, games and program), generated once from the dataset. */
 function starterLibrary(games: Game[]): Library {
-  const byVotes = [...games].sort((a, b) => b.v - a.v)
-  const owned = new Set(byVotes.slice(0, 180).map((g) => g.id))
-  for (const ev of STARTER_EVENTS)
-    byVotes
-      .filter((g) => g.c.some((c) => ev.categories.includes(c)))
-      .slice(0, 12)
-      .forEach((g) => owned.add(g.id))
-  const ownedGames = byVotes.filter((g) => owned.has(g.id))
+  const known = new Set(games.map((g) => g.id))
+  const owned = (seed.owned as number[]).filter((id) => known.has(id)).slice(0, CAPACITY)
+  const own = new Set(owned)
+  const keep = (ids: number[]) => ids.filter((id) => own.has(id))
   return {
-    owned: [...owned].slice(0, CAPACITY),
-    events: STARTER_EVENTS.map((ev, i) => ({
-      id: `starter-${i}`,
-      name: ev.name,
-      gameIds: ownedGames.filter((g) => g.c.some((c) => ev.categories.includes(c))).map((g) => g.id),
+    owned,
+    events: (seed.events as LudoEvent[]).map((ev) => ({
+      ...ev,
+      gameIds: keep(ev.gameIds),
+      program: ev.program && { ...ev.program, tables: ev.program.tables.map((t) => ({ ...t, gameIds: keep(t.gameIds) })) },
     })),
+    seed: SEED_VERSION,
   }
 }
+
+/** What Carlos fills in when he creates an event. */
+export type EventDetails = Pick<LudoEvent, 'name' | 'date' | 'start' | 'duration' | 'people'> & { age: number }
 
 const newId = () => `ev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
 
@@ -87,6 +113,7 @@ export function useLibrary(games: Game[] | null) {
     /** Removing a game from the shelf also takes it out of every event. */
     removeGame: (id: number) =>
       update((l) => ({
+        ...l,
         owned: l.owned.filter((x) => x !== id),
         events: l.events.map((e) => ({
           ...e,
@@ -98,13 +125,28 @@ export function useLibrary(games: Game[] | null) {
         })),
       })),
 
-    createEvent: (name: string) => {
-      const ev = { id: newId(), name, gameIds: [] }
+    /** The event's length sets its first game-length limit; the youngest participant sets the age limit. */
+    createEvent: ({ age, ...details }: EventDetails) => {
+      const base: LudoEvent = { id: newId(), gameIds: [], ...details }
+      const ev: LudoEvent = { ...base, filters: { ...eventFilters(base), age } }
       update((l) => ({ ...l, events: [...l.events, ev] }))
       return ev.id
     },
-    renameEvent: (id: string, name: string) =>
-      update((l) => ({ ...l, events: l.events.map((e) => (e.id === id ? { ...e, name } : e)) })),
+    /** Changing the length moves the game-length limit with it while it still matches the old length (or no longer fits). */
+    updateEvent: (id: string, patch: Partial<Omit<LudoEvent, 'id' | 'gameIds' | 'program' | 'filters'>>) =>
+      update((l) => ({
+        ...l,
+        events: l.events.map((e) => {
+          if (e.id !== id) return e
+          const next = { ...e, ...patch }
+          if (patch.duration == null || patch.duration === eventDuration(e)) return next
+          const f = eventFilters(e)
+          const follow = f.maxDuration === durationLimit(eventDuration(e)) || f.maxDuration > durationLimit(patch.duration)
+          return follow ? { ...next, filters: { ...f, maxDuration: durationLimit(patch.duration) } } : next
+        }),
+      })),
+    setEventFilters: (id: string, filters: Filters) =>
+      update((l) => ({ ...l, events: l.events.map((e) => (e.id === id ? { ...e, filters } : e)) })),
     deleteEvent: (id: string) => update((l) => ({ ...l, events: l.events.filter((e) => e.id !== id) })),
     /** Only collection games can be added to an event. */
     setEventGames: (id: string, gameIds: number[]) =>

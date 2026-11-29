@@ -1,21 +1,25 @@
 import * as d3 from 'd3'
 import { useEffect, useMemo, useRef } from 'react'
 import { esc, hideTip, one, showTip, transition, useWidth } from '../chart'
-import { BIN, binLabel, durationBin, fitsNight, fmtInt, fmtNum, N_BINS, type Filters, type Game } from '../data'
+import { BIN, binLabel, durationBin, fitState, fmtInt, fmtNum, N_BINS, type Filters, type Game } from '../data'
 
 interface Bin {
   i: number
   label: string
   games: Game[] // sorted by rating, best first
-  fit: number
+  fit: number // inside every limit
+  other: number // short enough, but outside another limit (complexity, rating, age)
 }
 
-const HEIGHT = 170
+const HEIGHT = 220
 const M = { top: 34, right: 16, bottom: 46, left: 44 }
-const GAP = 2 // between the orange and grey segments
+const GAP = 2 // surface gap between stacked segments
 
-export function DurationView({ games, filters, selected, onSelect }: {
+/** `highlight`: games selected in another chart; each bar then shows how many of them it holds (linked view). */
+export function DurationView({ games, filters, selected, onSelect, highlight = null, fitLabel = 'cabe nos limites' }: {
   games: Game[]
+  highlight?: Set<number> | null
+  fitLabel?: string
   filters: Filters
   selected: number | null
   onSelect: (bin: number | null) => void
@@ -32,16 +36,23 @@ export function DurationView({ games, filters, selected, onSelect }: {
         const inBin = withTime
           .filter((g) => durationBin(g) === i)
           .sort((a, b) => (b.r ?? 0) - (a.r ?? 0))
+        // this chart shows the duration limit, so a short game outside another limit is told apart from a long one
+        const state = inBin.map((g) => fitState(g, filters, ['duration']))
         return {
           i,
           label: binLabel(i),
           games: inBin,
-          fit: inBin.filter((g) => fitsNight(g, filters)).length,
+          fit: state.filter((st) => st === 'fit').length,
+          other: state.filter((st) => st === 'other').length,
         }
       }),
     [withTime, filters],
   )
   const fitTotal = d3.sum(bins, (b) => b.fit)
+  // linked selection from another chart (a bar picks its own class, which needs no overlay)
+  const linked = highlight && selected == null ? highlight : null
+  const selCount = useMemo(() => bins.map((b) => (linked ? b.games.filter((g) => linked.has(g.id)).length : 0)), [bins, linked])
+  const otherTotal = d3.sum(bins, (b) => b.other)
 
   useEffect(() => {
     if (!width) return
@@ -78,14 +89,16 @@ export function DurationView({ games, filters, selected, onSelect }: {
       .attr('text-anchor', 'middle')
       .text('minutos')
 
-    // bars: orange segment (fits the night) stacked under the grey remainder
+    // bars, bottom to top: fits every limit (orange) · short enough but outside another limit (pale) · too long (grey)
     const bars = root
       .selectAll<SVGGElement, Bin>('g.bar')
       .data(bins, (b) => b.i)
       .join((enter) => {
         const g = enter.append('g').attr('class', 'bar')
         g.append('rect').attr('class', 'seg-rest').attr('y', h).attr('height', 0)
+        g.append('rect').attr('class', 'seg-other').attr('y', h).attr('height', 0)
         g.append('rect').attr('class', 'seg-fit').attr('y', h).attr('height', 0)
+        g.append('rect').attr('class', 'seg-sel').attr('y', h).attr('height', 0)
         g.append('text').attr('class', 'bar-label').attr('y', h).attr('text-anchor', 'middle')
         g.append('rect').attr('class', 'hit') // generous hit target: the whole column
         return g
@@ -93,6 +106,7 @@ export function DurationView({ games, filters, selected, onSelect }: {
       .attr('transform', (b) => `translate(${x(b.i)},0)`)
       .classed('is-selected', (b) => b.i === selected)
       .classed('is-dimmed', (b) => selected != null && b.i !== selected)
+      .classed('is-linked', () => !!linked)
 
     bars
       .select('rect.seg-fit')
@@ -100,18 +114,36 @@ export function DurationView({ games, filters, selected, onSelect }: {
       .transition(t)
       .attr('y', (b) => y(b.fit))
       .attr('height', (b) => h - y(b.fit))
+    // each segment leaves a 2px surface gap above the one below it (when that one isn't empty)
+    const seg = (lo: number, hi: number) => (lo === hi ? 0 : Math.max(0, y(lo) - y(hi) - (lo > 0 ? GAP : 0)))
+    bars
+      .select('rect.seg-other')
+      .attr('width', bw)
+      .transition(t)
+      .attr('y', (b) => y(b.fit + b.other))
+      .attr('height', (b) => seg(b.fit, b.fit + b.other))
     bars
       .select('rect.seg-rest')
       .attr('width', bw)
       .transition(t)
       .attr('y', (b) => y(b.games.length))
-      .attr('height', (b) => Math.max(0, y(b.fit) - y(b.games.length) - (b.fit > 0 ? GAP : 0)))
+      .attr('height', (b) => seg(b.fit + b.other, b.games.length))
+    // the selection made in another chart, as a narrow dark bar inside each column
+    const sw = Math.max(6, bw * 0.36)
+    bars
+      .select('rect.seg-sel')
+      .attr('x', (bw - sw) / 2)
+      .attr('width', sw)
+      .attr('rx', 2)
+      .transition(t)
+      .attr('y', (b) => y(selCount[b.i]))
+      .attr('height', (b) => h - y(selCount[b.i]))
     bars
       .select('text.bar-label')
       .attr('x', bw / 2)
       .transition(t)
       .attr('y', (b) => y(b.games.length) - 6)
-      .text((b) => fmtInt(b.games.length))
+      .text((b) => (linked ? `${fmtInt(selCount[b.i])} / ${fmtInt(b.games.length)}` : fmtInt(b.games.length)))
 
     // reference lines
     const refs = [
@@ -142,7 +174,10 @@ export function DurationView({ games, filters, selected, onSelect }: {
           ev,
           `<div class="tip-title">${b.label} min</div>
           <div class="tip-row"><span>Jogos</span><b>${fmtInt(b.games.length)}</b></div>
-          <div class="tip-row"><span><i class="sw sw-fit"></i>Cabem no evento</span><b>${fmtInt(b.fit)}</b></div>
+          <div class="tip-row"><span><i class="sw sw-fit"></i>${esc(fitLabel[0].toUpperCase() + fitLabel.slice(1))}</span><b>${fmtInt(b.fit)}</b></div>
+          ${b.other ? `<div class="tip-row"><span><i class="sw sw-other"></i>Falha outro limite</span><b>${fmtInt(b.other)}</b></div>` : ''}
+          ${b.games.length - b.fit - b.other ? `<div class="tip-row"><span><i class="sw sw-rest"></i>Mais longos que o limite</span><b>${fmtInt(b.games.length - b.fit - b.other)}</b></div>` : ''}
+          ${linked ? `<div class="tip-row"><span><i class="sw sw-sel"></i>Na seleção</span><b>${fmtInt(selCount[b.i])}</b></div>` : ''}
           ${b.games.length ? '<div class="tip-sub">Melhor nota</div>' : ''}
           ${b.games
             .slice(0, 3)
@@ -153,7 +188,7 @@ export function DurationView({ games, filters, selected, onSelect }: {
       )
       .on('mouseleave', () => hideTip(tipRef.current))
       .on('click', (_, b) => onSelect(selected === b.i ? null : b.i))
-  }, [width, bins, filters.maxDuration, selected, onSelect, wrapRef])
+  }, [width, bins, filters.maxDuration, selected, onSelect, wrapRef, fitLabel, linked, selCount])
 
   return (
     <section className="panel chart-panel">
@@ -164,14 +199,26 @@ export function DurationView({ games, filters, selected, onSelect }: {
       </div>
       <div className="legend">
         <span>
-          <i className="sw sw-fit" /> cabe no evento ({fmtInt(fitTotal)})
+          <i className="sw sw-fit" /> {fitLabel} ({fmtInt(fitTotal)})
         </span>
-        <span>
-          <i className="sw sw-rest" /> não cabe
-        </span>
+        {!filters.onlyFit && otherTotal > 0 && (
+          <span title="Dura pouco o suficiente, mas está fora do limite de complexidade, nota ou idade">
+            <i className="sw sw-other" /> falha outro limite ({fmtInt(otherTotal)})
+          </span>
+        )}
+        {!filters.onlyFit && (
+          <span>
+            <i className="sw sw-rest" /> mais longo que o limite
+          </span>
+        )}
         <span>
           <i className="sw-line sw-line-accent" /> limite
         </span>
+        {linked && (
+          <span>
+            <i className="sw sw-sel" /> na seleção ({fmtInt(d3.sum(selCount))})
+          </span>
+        )}
       </div>
 
     </section>

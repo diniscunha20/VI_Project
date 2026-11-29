@@ -1,24 +1,20 @@
 import * as d3 from 'd3'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { clip, esc, hideTip, one, showTip, transition, useWidth } from '../chart'
-import { gameUrl, type EventProgram, type Game, type LudoEvent } from '../data'
-
-const initial: EventProgram = { start: 16 * 60, duration: 60, tables: [] }
-function clock(minutes: number) {
-  const time = Math.floor(minutes) % 1440
-  return [Math.floor(time / 60), time % 60].map(n => String(n).padStart(2, '0')).join(':')
-}
+import { clock, eventDuration, eventStart, fmtInt, gameUrl, type EventProgram, type Game, type LudoEvent } from '../data'
 
 export function ProgramEditor({ event, owned, save }: {
   event: LudoEvent
   owned: Game[]
   save: (program: EventProgram) => void
 }) {
-  const program = event.program ?? initial
-  const { start, duration, tables } = program
+  // the schedule belongs to the event (set when it was created); the program only holds the tables
+  const start = eventStart(event)
+  const duration = eventDuration(event)
+  const program: EventProgram = { start, duration, tables: event.program?.tables ?? [] }
+  const { tables } = program
   const end = start + duration
-  const [startInput, setStartInput] = useState(clock(start))
-  const [lengthInput, setLengthInput] = useState(String(duration))
+  const seatsTotal = tables.reduce((n, t) => n + t.seats, 0)
   const [seats, setSeats] = useState('4')
   const [activeId, setActiveId] = useState('')
   const [source, setSource] = useState(event.gameIds.length ? 'event' : 'collection')
@@ -26,7 +22,6 @@ export function ProgramEditor({ event, owned, save }: {
   const byId = useMemo(() => new Map(owned.map(game => [game.id, game])), [owned])
   const minutes = (id: number) => byId.get(id)?.t ?? 0
   const used = (ids: number[]) => ids.reduce((sum, id) => sum + minutes(id), 0)
-  const minimum = Math.max(1, ...tables.map(table => used(table.gameIds)))
   const active = tables.find(table => table.id === activeId) ?? tables[0]
   const free = active ? duration - used(active.gameIds) : 0
   // a game is played at one table only: once placed, it's blocked for the others
@@ -49,15 +44,19 @@ export function ProgramEditor({ event, owned, save }: {
 
   return <div className="program">
     <div className="program-settings">
-      <form className="toolbar" onSubmit={e => {
-        e.preventDefault()
-        const [hours, mins] = startInput.split(':').map(Number)
-        save({ ...program, start: hours * 60 + mins, duration: Number(lengthInput) })
-      }}>
-        <label>Início<input required type="time" value={startInput} onChange={e => setStartInput(e.target.value)} /></label>
-        <label>Duração (min)<input required type="number" min={minimum} max="1440" value={lengthInput} onChange={e => setLengthInput(e.target.value)} /></label>
-        <button className="btn btn-small" disabled={startInput === clock(start) && lengthInput === String(duration)}>Aplicar horário</button>
-      </form>
+      <div className="program-summary">
+        <span><b>{clock(start)} – {clock(end)}</b> <span className="muted">· {duration} min</span></span>
+        {/* do the tables seat everyone who's expected? */}
+        {event.people ? (
+          <span className={seatsTotal < event.people ? 'seats-short' : 'seats-ok'}>
+            <b>{fmtInt(seatsTotal)}</b> lugares para <b>{fmtInt(event.people)}</b> pessoas
+            {seatsTotal < event.people ? ` · faltam ${fmtInt(event.people - seatsTotal)}` : ' ✓'}
+          </span>
+        ) : (
+          <span className="muted">{fmtInt(seatsTotal)} lugares nas mesas</span>
+        )}
+        <span className="muted">Horário e pessoas mudam-se nos detalhes do evento.</span>
+      </div>
       <form className="toolbar" onSubmit={e => {
         e.preventDefault()
         const id = crypto.randomUUID()

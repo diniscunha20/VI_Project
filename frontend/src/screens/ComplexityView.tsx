@@ -1,21 +1,44 @@
 import * as d3 from 'd3'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { esc, hideTip, one, showTip, transition, useWidth } from '../chart'
-import { fitsNight, hasMinRating, fmtInt, fmtNum, fmtPlayers, type Filters, type Game } from '../data'
+import { fitState, hasMinRating, fmtInt, fmtNum, fmtPlayers, type FitState, type Filters, type Game } from '../data'
+import type { Region } from '../selection'
 
 type Domain = { x: [number, number]; y: [number, number] }
-type Pt = { g: Game; fit: boolean; w: number; r: number }
+type Pt = { g: Game; fit: boolean; state: FitState; w: number; r: number }
 
-const HEIGHT = 170
+const HEIGHT = 220
 const M = { top: 28, right: 20, bottom: 46, left: 44 }
-const SIZE = 8 // marker side (px)
-const N_LABEL_FIT = 4
-const N_LABEL_REST = 2
+const SIZE = 8 // marker diameter (px)
+// a few direct labels only: the picked games, then the best-rated that fit; the tooltip names the rest
+const N_LABEL_FIT = 3
+const DRAW_ORDER: Record<FitState, number> = { out: 0, other: 1, fit: 2 }
 
-export function ComplexityView({ games, filters, eventIds, pickedIds, onPick }: {
+/**
+ * `fitLabel` / `markLabel` name the orange games and the outlined ones: the event's by default, the collection when exploring.
+ * Linked view: dragging selects a region (`onRegion`), shared with the other charts; `highlight` fades the games
+ * outside the current selection, whichever chart made it. Zooming into the region is a separate, explicit step.
+ */
+export function ComplexityView({
+  games,
+  filters,
+  eventIds,
+  pickedIds,
+  onPick,
+  highlight = null,
+  region = null,
+  onRegion,
+  fitLabel = 'cabe nos limites',
+  markLabel = 'no evento',
+}: {
   games: Game[]
   filters: Filters
   eventIds: Set<number>
+  highlight?: Set<number> | null
+  region?: Region | null
+  onRegion?: (r: Region | null) => void
+  fitLabel?: string
+  markLabel?: string
   pickedIds: Set<number>
   onPick: (g: Game) => void
 }) {
@@ -30,9 +53,13 @@ export function ComplexityView({ games, filters, eventIds, pickedIds, onPick }: 
     () =>
       games
         .filter((g) => g.w && g.r)
-        .map((g) => ({ g, fit: fitsNight(g, filters), w: g.w!, r: g.r! }))
-        // draw grey first so the orange games sit on top
-        .sort((a, b) => Number(a.fit) - Number(b.fit) || a.r - b.r),
+        .map((g) => {
+          // the axes show the complexity and rating limits; duration and age are told apart as "other"
+          const state = fitState(g, filters, ['complexity', 'rating'])
+          return { g, state, fit: state === 'fit', w: g.w!, r: g.r! }
+        })
+        // grey first, then pale, so the orange games sit on top
+        .sort((a, b) => DRAW_ORDER[a.state] - DRAW_ORDER[b.state] || a.r - b.r),
     [games, filters],
   )
 
@@ -101,41 +128,37 @@ export function ComplexityView({ games, filters, eventIds, pickedIds, onPick }: 
       .style('opacity', hasMinRating(filters) && rm >= dom.y[0] && rm <= dom.y[1] ? 1 : 0)
 
     // points
-    const px = (p: Pt) => x(p.w) - SIZE / 2
-    const py = (p: Pt) => y(p.r) - SIZE / 2
+    const px = (p: Pt) => x(p.w)
+    const py = (p: Pt) => y(p.r)
     one(root, 'g', 'plot')
       .attr('clip-path', 'url(#scatter-clip)')
-      .selectAll<SVGRectElement, Pt>('rect.pt')
+      .selectAll<SVGCircleElement, Pt>('circle.pt')
       .data(pts, (p) => p.g.id)
       .join(
         (enter) =>
           enter
-            .append('rect')
+            .append('circle')
             .attr('class', 'pt')
-            .attr('width', SIZE)
-            .attr('height', SIZE)
-            .attr('rx', 1.5)
-            .attr('x', px)
-            .attr('y', py)
+            .attr('r', SIZE / 2)
+            .attr('cx', px)
+            .attr('cy', py)
             .style('opacity', 0)
             .call((e) => e.transition(t).style('opacity', 1)),
         (update) => update,
         (exit) => exit.transition(t).style('opacity', 0).remove(),
       )
-      .classed('fit', (p) => p.fit)
+      .attr('class', (p) => `pt ${p.state}`)
       .classed('in-event', (p) => eventIds.has(p.g.id))
       .classed('pinned', (p) => pickedIds.has(p.g.id))
+      .classed('dim', (p) => !!highlight && !highlight.has(p.g.id))
       .order()
       .transition(t)
-      .attr('x', px)
-      .attr('y', py)
+      .attr('cx', px)
+      .attr('cy', py)
 
     // direct labels for the picked games first, then the best-rated ones, placed to avoid overlaps
     const byRating = [...visible].sort((a, b) => b.r - a.r)
-    const candidates = [
-      ...byRating.filter((p) => p.fit).slice(0, N_LABEL_FIT),
-      ...byRating.filter((p) => !p.fit).slice(0, N_LABEL_REST),
-    ]
+    const candidates = byRating.filter((p) => p.fit).slice(0, N_LABEL_FIT)
     candidates.unshift(...visible.filter((p) => pickedIds.has(p.g.id) && !candidates.includes(p)))
     const labels = placeLabels(
       candidates.map((p) => ({ id: p.g.id, text: p.g.n, fit: p.fit, cx: x(p.w), cy: y(p.r) })),
@@ -153,11 +176,7 @@ export function ComplexityView({ games, filters, eventIds, pickedIds, onPick }: 
       .attr('y', (l) => l.y)
       .text((l) => l.text)
 
-    const ring = one(root, 'rect', 'hover-ring')
-      .attr('width', SIZE + 6)
-      .attr('height', SIZE + 6)
-      .attr('rx', 3)
-      .style('display', 'none')
+    const ring = one(root, 'circle', 'hover-ring').attr('r', SIZE / 2 + 3).style('display', 'none')
 
     // interaction: brush to zoom, nearest-point hover/click via Delaunay
     const delaunay = d3.Delaunay.from(visible, (p) => x(p.w), (p) => y(p.r))
@@ -185,9 +204,18 @@ export function ComplexityView({ games, filters, eventIds, pickedIds, onPick }: 
         }
         brushG.call(brush.move, null)
         const [[x0, y0], [x1, y1]] = s
-        if (x1 - x0 >= 6 && y1 - y0 >= 6)
-          setZoomState({ pool: games, d: { x: [x.invert(x0), x.invert(x1)], y: [y.invert(y1), y.invert(y0)] } })
+        // a drag selects (filter): the region goes to the shared selection; zoom is the "Aproximar" button
+        if (x1 - x0 >= 6 && y1 - y0 >= 6) onRegion?.({ w: [x.invert(x0), x.invert(x1)], r: [y.invert(y1), y.invert(y0)] })
       })
+
+    // the selected region stays drawn after the drag
+    one(root, 'rect', 'sel-region')
+      .style('display', () => (region ? null : 'none'))
+      .attr('x', region ? x(region.w[0]) : 0)
+      .attr('y', region ? y(region.r[1]) : 0)
+      .attr('width', region ? Math.max(0, x(region.w[1]) - x(region.w[0])) : 0)
+      .attr('height', region ? Math.max(0, y(region.r[0]) - y(region.r[1])) : 0)
+      .lower()
 
     const hide = () => {
       ring.style('display', 'none')
@@ -201,7 +229,7 @@ export function ComplexityView({ games, filters, eventIds, pickedIds, onPick }: 
         const p = nearest(ev)
         if (!p) return hide()
         const g = p.g
-        ring.style('display', null).attr('x', px(p) - 3).attr('y', py(p) - 3)
+        ring.style('display', null).attr('cx', px(p)).attr('cy', py(p))
         brushG.style('cursor', 'pointer')
         const row = (k: string, v: string) => `<div class="tip-row"><span>${k}</span>${v}</div>`
         showTip(
@@ -214,12 +242,19 @@ export function ComplexityView({ games, filters, eventIds, pickedIds, onPick }: 
             row('Duração', `<b>${g.t ? `${g.t} min` : '—'}</b>`) +
             row('Jogadores', `<b>${fmtPlayers(g)}</b>`) +
             row('Votos', `<b>${fmtInt(g.v)}</b>`) +
-            row('Cabe no evento', `<b class="${p.fit ? 'accent' : ''}">${p.fit ? 'sim' : 'não'}</b>`),
+            row(
+              'Limites',
+              p.state === 'fit'
+                ? `<b class="accent">${esc(fitLabel)}</b>`
+                : p.state === 'other'
+                  ? '<b>falha a duração ou a idade</b>'
+                  : '<b>fora da complexidade ou da nota</b>',
+            ),
         )
       })
       .on('mouseleave.tip', hide)
       .on('dblclick', () => setZoomState(null))
-  }, [width, pts, zoom, filters, pickedIds, onPick, wrapRef, games, eventIds])
+  }, [width, pts, zoom, filters, pickedIds, onPick, wrapRef, games, eventIds, fitLabel, highlight, region, onRegion])
 
   return (
     <section className="panel chart-panel">
@@ -227,11 +262,18 @@ export function ComplexityView({ games, filters, eventIds, pickedIds, onPick }: 
         <div>
           <h2>Complexidade × nota</h2>
         </div>
-        {zoom && (
-          <button className="btn btn-small" onClick={() => setZoomState(null)}>
-            Repor zoom
-          </button>
-        )}
+        <div className="toolbar">
+          {region && !zoom && (
+            <button className="btn btn-small" onClick={() => setZoomState({ pool: games, d: { x: region.w, y: region.r } })}>
+              Aproximar à região
+            </button>
+          )}
+          {zoom && (
+            <button className="btn btn-small" onClick={() => setZoomState(null)}>
+              Repor zoom
+            </button>
+          )}
+        </div>
       </div>
       <div className="chart-wrap" ref={wrapRef}>
         <svg ref={svgRef} className="chart scatter" height={HEIGHT} role="img" aria-label="Dispersão complexidade × nota" />
@@ -239,17 +281,26 @@ export function ComplexityView({ games, filters, eventIds, pickedIds, onPick }: 
       </div>
       <div className="legend">
         <span>
-          <i className="sw sw-fit" /> cabe no evento
+          <i className="sw sw-fit" /> {fitLabel}
         </span>
-        <span>
-          <i className="sw sw-light" /> não cabe
-        </span>
+        {!filters.onlyFit && (
+          <span title="Dentro da complexidade e da nota, mas fora do limite de duração ou de idade">
+            <i className="sw sw-other" /> falha duração ou idade
+          </span>
+        )}
+        {!filters.onlyFit && (
+          <span>
+            <i className="sw sw-light" /> fora da complexidade ou nota
+          </span>
+        )}
         <span>
           <i className="sw-line sw-line-accent" /> limite
         </span>
-        <span>
-          <i className="sw sw-in-event" /> no evento
-        </span>
+        {eventIds.size > 0 && (
+          <span>
+            <i className="sw sw-in-event" /> {markLabel}
+          </span>
+        )}
       </div>
     </section>
   )
@@ -261,12 +312,14 @@ type LabelOut = LabelIn & { x: number; y: number; anchor: 'start' | 'end' }
 
 /** Greedy placement: try right, left, above, below; drop a label if every slot collides. */
 function placeLabels(items: LabelIn[], points: number[][], w: number, h: number): LabelOut[] {
-  const CHAR = 6.2 // approx. px per char at 11px
-  const LH = 12
+  const CHAR = 6.6 // approx. px per char at 11px (a little generous: a clash is worse than a missing label)
+  const LH = 13
+  const PAD = 3 // breathing room between two labels
   const off = SIZE / 2 + 4
   const boxes: Box[] = []
   const out: LabelOut[] = []
-  const overlaps = (b: Box) => boxes.some((o) => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0)
+  const overlaps = (b: Box) =>
+    boxes.some((o) => b.x0 - PAD < o.x1 && b.x1 + PAD > o.x0 && b.y0 - PAD < o.y1 && b.y1 + PAD > o.y0)
   const pointsInside = (b: Box) => points.filter(([px, py]) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1).length
 
   for (const it of items) {

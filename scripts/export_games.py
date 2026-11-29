@@ -28,7 +28,10 @@ SELECT "game.id", "details.name", "details.yearpublished",
        "polls.suggested_numplayers.5", "polls.suggested_numplayers.6",
        "polls.suggested_numplayers.7", "polls.suggested_numplayers.8",
        "polls.suggested_numplayers.9", "polls.suggested_numplayers.10",
-       "polls.suggested_numplayers.Over"
+       "polls.suggested_numplayers.Over",
+       "stats.family.strategygames.pos", "stats.family.familygames.pos", "stats.family.partygames.pos",
+       "stats.family.thematic.pos", "stats.family.wargames.pos", "stats.family.abstracts.pos",
+       "stats.family.childrensgames.pos", "stats.family.cgs.pos"
 FROM BoardGames
 WHERE "game.type" = 'boardgame' AND "stats.usersrated" >= ?
 """
@@ -68,6 +71,16 @@ def stock_fields(gid, shop, end):
     return {}
 
 
+# BGG's game types ("subdomains"), in the order of the rank columns at the end of QUERY
+KINDS = ["strategy", "family", "party", "thematic", "war", "abstract", "children", "customizable"]
+
+
+def kinds(ranks):
+    """The types the game is ranked in, best position first (7 Wonders: #1 family, #33 strategy)."""
+    ranked = [(pos, kind) for kind, pos in zip(KINDS, ranks) if pos]
+    return [kind for _, kind in sorted(ranked)]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--end", type=date.fromisoformat, default=date.today(),
@@ -77,7 +90,8 @@ def main():
     con = sqlite3.connect(DB)
     thumbnails = read_records(ROOT / "scripts" / "bgg_thumbnails.json")
     games = []
-    for (gid, name, year, language, age, minp, maxp, time, weight, bayes, votes, image, mechanics, wishlist, owners, cats, *poll) in con.execute(QUERY, (MIN_VOTES,)):
+    for (gid, name, year, language, age, minp, maxp, time, weight, bayes, votes, image, mechanics, wishlist, owners, cats, *rest) in con.execute(QUERY, (MIN_VOTES,)):
+        poll, ranks = rest[:11], rest[11:]
         picture = re.search(r"/pic(\d+)\.", image or "")
         games.append({
             "id": int(gid),
@@ -97,6 +111,7 @@ def main():
             "wishlist": int(wishlist) if wishlist is not None else None,
             "owners": int(owners) if owners is not None else None,
             "c": split(cats),
+            "k": kinds(ranks),
             "b": best_players(poll),
             "exactPoll": [POLL.get(v) for v in poll[:10]],
             **stock_fields(gid, shop, args.end.isoformat()),

@@ -19,8 +19,24 @@ export interface Game {
   r: number | null // BGG bayesian average rating
   v: number // number of ratings
   c: string[] // categories
+  k?: Kind[] // BGG game types the game is ranked in, best position first
   b: (0 | 1 | 2 | null)[] | null // BGG player poll for 1..7, 8+: 0 not recommended, 1 recommended, 2 best
 }
+
+/** BGG's game types ("subdomains"), as exported by scripts/export_games.py. */
+export type Kind = 'strategy' | 'family' | 'party' | 'thematic' | 'war' | 'abstract' | 'children' | 'customizable'
+export const KIND_LABEL: Record<Kind, string> = {
+  strategy: 'Estratégia',
+  family: 'Família',
+  party: 'Festa',
+  thematic: 'Temático',
+  war: 'Guerra',
+  abstract: 'Abstrato',
+  children: 'Infantil',
+  customizable: 'Colecionável',
+}
+/** "Família · Estratégia"; '' when BGG doesn't rank the game in any type. */
+export const fmtKinds = (g: Game) => (g.k ?? []).map((k) => KIND_LABEL[k]).join(' · ')
 
 /** Shelf capacity of the ludoteca (set by Carlos): the collection can't grow past this. */
 export const CAPACITY = 250
@@ -36,8 +52,31 @@ export interface LudoEvent {
   id: string
   name: string
   gameIds: number[]
+  date?: string // YYYY-MM-DD
+  start?: number // minutes since midnight
+  duration?: number // minutes
+  people?: number // expected attendance
+  /** the event's own limits (duration, complexity, age…); missing = derived from the details */
+  filters?: Filters
   program?: EventProgram
 }
+
+export const EVENT_DURATION = { min: 30, max: 720, step: 15 }
+const DEFAULT_START = 16 * 60
+const DEFAULT_DURATION = 120
+export const eventStart = (e: LudoEvent) => e.start ?? e.program?.start ?? DEFAULT_START
+export const eventDuration = (e: LudoEvent) => e.duration ?? e.program?.duration ?? DEFAULT_DURATION
+export const clock = (minutes: number) => {
+  const time = Math.floor(minutes) % 1440
+  return [Math.floor(time / 60), time % 60].map((n) => String(n).padStart(2, '0')).join(':')
+}
+export const parseClock = (s: string) => {
+  const [h, m] = s.split(':').map(Number)
+  return h * 60 + m
+}
+/** "sáb., 31 out." — short, for the event picker. */
+export const fmtDate = (iso: string) =>
+  new Date(`${iso}T12:00`).toLocaleDateString('pt-PT', { weekday: 'short', day: 'numeric', month: 'short' })
 
 /** Slider domains. Players: 8 stands for "8+". Votes use discrete, roughly log-spaced stops. */
 export const PLAYERS_RANGE = { min: 1, max: 8 }
@@ -46,6 +85,9 @@ export const DURATION_RANGE = { min: 15, max: 240, step: 15 }
 export const COMPLEXITY_RANGE = { min: 1, max: 5, step: 0.1 }
 /** BGG bayesian rating; the minimum means "no limit". */
 export const RATING_RANGE = { min: 5, max: 8.5, step: 0.1 }
+/** Age of the youngest participant; the maximum means "adults" (no limit). */
+export const AGE_RANGE = { min: 4, max: 18, step: 1 }
+export const fmtAge = (a: number) => (a >= AGE_RANGE.max ? 'adultos' : `${a} anos`)
 
 export const DEFAULT_FILTERS = {
   minPlayers: 4,
@@ -54,8 +96,19 @@ export const DEFAULT_FILTERS = {
   maxDuration: 60,
   maxComplexity: 2.5,
   minRating: RATING_RANGE.min,
+  age: AGE_RANGE.max,
+  /** false: the limits only paint what fits in orange; true: games outside them leave the charts */
+  onlyFit: false,
 }
 export type Filters = typeof DEFAULT_FILTERS
+
+/** Longest game that still fits an event of this length, on the duration slider's scale. */
+export const durationLimit = (eventMinutes: number) =>
+  Math.max(DURATION_RANGE.min, Math.min(DURATION_RANGE.max, Math.floor(eventMinutes / DURATION_RANGE.step) * DURATION_RANGE.step))
+
+/** The limits an event starts with: the default ones, with the game length capped by the event's length. */
+export const eventFilters = (e: LudoEvent): Filters =>
+  e.filters ? { ...DEFAULT_FILTERS, ...e.filters } : { ...DEFAULT_FILTERS, maxDuration: Math.min(DEFAULT_FILTERS.maxDuration, durationLimit(eventDuration(e))) }
 
 // The extra duration stop leaves long games and unknown durations in the catalogue.
 export const STOCK_FILTERS: Filters = {
@@ -98,7 +151,7 @@ export async function loadGames(): Promise<Game[]> {
   return r.json()
 }
 
-/** Event (or the whole collection), players and votes narrow the pool of games. */
+/** Players and votes narrow the pool of games; so do the limits when `onlyFit` is on. */
 export function filterGames(owned: Game[], f: Filters): Game[] {
   const any = anyPlayers(f)
   const max = f.maxPlayers >= PLAYERS_RANGE.max ? Infinity : f.maxPlayers // 8 = 8+
@@ -106,13 +159,35 @@ export function filterGames(owned: Game[], f: Filters): Game[] {
     (g) =>
       g.v >= f.votes &&
       // the game's player range must overlap the requested range
-      (any || (g.p0 != null && g.p1 != null && g.p0 <= max && g.p1 >= f.minPlayers)),
+      (any || (g.p0 != null && g.p1 != null && g.p0 <= max && g.p1 >= f.minPlayers)) &&
+      (!f.onlyFit || fitsNight(g, f)),
   )
 }
 
-/** Duration and complexity limits don't remove games — they mark what fits the night. */
+/** The limits mark what fits the event; they only remove games when `onlyFit` is on (see filterGames). */
 export const fitsNight = (g: Game, f: Filters) =>
-  !!g.t && g.t <= f.maxDuration && !!g.w && g.w <= f.maxComplexity && (!hasMinRating(f) || (g.r ?? 0) >= f.minRating)
+  !!g.t && g.t <= f.maxDuration && !!g.w && g.w <= f.maxComplexity && (!hasMinRating(f) || (g.r ?? 0) >= f.minRating) && fitsAge(g, f)
+
+/**
+ * Where a game stands against the limits, for a chart whose axes show only some of them:
+ * 'out' = outside a limit the chart's axes show (it sits past the limit line);
+ * 'other' = inside those, but outside a limit the chart can't show (so it isn't mistaken for an error);
+ * 'fit' = inside every limit.
+ */
+export type FitState = 'fit' | 'other' | 'out'
+export type AxisLimit = 'duration' | 'complexity' | 'rating'
+const insideLimit: Record<AxisLimit, (g: Game, f: Filters) => boolean> = {
+  duration: (g, f) => !!g.t && g.t <= f.maxDuration,
+  complexity: (g, f) => !!g.w && g.w <= f.maxComplexity,
+  rating: (g, f) => !hasMinRating(f) || (g.r ?? 0) >= f.minRating,
+}
+export function fitState(g: Game, f: Filters, onAxes: AxisLimit[]): FitState {
+  if (!onAxes.every((k) => insideLimit[k](g, f))) return 'out'
+  return fitsNight(g, f) ? 'fit' : 'other'
+}
+
+/** Games without a box age count as fitting: the dataset leaves it blank for many family games. */
+export const fitsAge = (g: Game, f: Filters) => f.age >= AGE_RANGE.max || !g.minAge || g.minAge <= f.age
 
 export const hasMinRating = (f: Filters) => f.minRating > RATING_RANGE.min
 

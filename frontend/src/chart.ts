@@ -1,15 +1,30 @@
 import * as d3 from 'd3'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 
-/** Tracks the width of an element so D3 charts can redraw on resize. */
+/** A callback ref that also exposes `.current`, so it works both as `ref={…}` and in effects/handlers. */
+export type ElementRef<T> = ((el: T | null) => void) & { current: T | null }
+
+/**
+ * Tracks the width of an element so D3 charts can redraw on resize.
+ * The element may mount later or come and go (a chart that hides its svg when empty): it's observed whenever it's there.
+ */
 export function useWidth<T extends HTMLElement>() {
-  const ref = useRef<T>(null)
+  const [el, setEl] = useState<T | null>(null)
+  const [ref] = useState(() => {
+    const r = ((node: T | null) => {
+      r.current = node
+      setEl(node)
+    }) as ElementRef<T>
+    r.current = null
+    return r
+  })
   const [width, setWidth] = useState(0)
   useLayoutEffect(() => {
+    if (!el) return
     const ro = new ResizeObserver(([e]) => setWidth(Math.floor(e.contentRect.width)))
-    ro.observe(ref.current!)
+    ro.observe(el)
     return () => ro.disconnect()
-  }, [])
+  }, [el])
   return [ref, width] as const
 }
 
